@@ -39,17 +39,17 @@ describe('HttpExceptionFilter', () => {
   it('hides the raw error in production', () => {
     const { host, res } = makeHost({
       method: 'POST',
-      path: '/auth/login',
-      errorMessage: 'An error occurred while logging in',
+      path: '/v1/messages',
+      errorMessage: 'An error occurred while sending the message',
     });
 
     makeFilter('production').catch(new Error('database is down'), host);
 
     expect(res.json).toHaveBeenCalledWith({
       status: 500,
-      message: 'An error occurred while logging in',
+      message: 'An error occurred while sending the message',
       error: undefined,
-      context: 'POST /auth/login',
+      context: 'POST /v1/messages',
     });
   });
 });

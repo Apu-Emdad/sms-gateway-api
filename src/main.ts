@@ -5,23 +5,30 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
-import { API_PREFIX } from './common/constants/api.js';
 import type { Env } from './config/env.js';
-import { REFRESH_COOKIE } from './common/utils/refresh-cookie.util.js';
-import { SWAGGER_CUSTOM_CSS, SWAGGER_CUSTOM_JS } from './swagger/swagger-ui.js';
+import {
+  API_KEY_HEADER,
+  SWAGGER_API_KEY,
+  SWAGGER_CUSTOM_CSS,
+  SWAGGER_CUSTOM_JS,
+} from './swagger/swagger-ui.js';
 
-const DOCS_PATH = `${API_PREFIX}/docs`;
+const DOCS_PATH = 'docs';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   configureApp(app);
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('NestJS Starter API')
-    .setDescription('Auth, users and roles, ready to build on.')
+    .setTitle('SMS Gateway API')
+    .setDescription(
+      'Send SMS through a rate-limited carrier, with prepaid billing and delivery receipts.',
+    )
     .setVersion('0.0.1')
-    .addBearerAuth()
-    .addCookieAuth(REFRESH_COOKIE, { type: 'apiKey' }, REFRESH_COOKIE)
+    .addApiKey(
+      { type: 'apiKey', in: 'header', name: API_KEY_HEADER },
+      SWAGGER_API_KEY,
+    )
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup(DOCS_PATH, app, document, {
