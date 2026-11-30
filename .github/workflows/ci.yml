@@ -1,7 +1,6 @@
 # =============================================================================
 # CI PIPELINE: lint, typecheck, test, build
-# Runs on every PR and every push to main. Nothing is deployed here;
-# deploy.yml deploys after this workflow passes on main.
+# Runs on every PR and every push to main. Nothing is deployed.
 # =============================================================================
 
 name: CI

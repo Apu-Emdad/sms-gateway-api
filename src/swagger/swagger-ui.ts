@@ -1,8 +1,15 @@
 /**
+ * Swagger UI tweaks
+ *
  * Injected into the Swagger UI page through SwaggerModule.setup options.
- * Adds a fixed left sidebar listing every tag, with pinning saved in localStorage,
- * and authorizes Swagger automatically after a register, login or refresh call.
+ * Adds a fixed left sidebar listing every tag, with pinning saved in localStorage.
+ * The tenant API key entered in "Authorize" is kept after a reload (persistAuthorization).
  */
+
+// Header every tenant request sends its API key in
+export const API_KEY_HEADER = 'X-API-Key';
+// Name of the security scheme; controllers use it in @ApiSecurity()
+export const SWAGGER_API_KEY = 'api-key';
 
 export const SWAGGER_CUSTOM_CSS = `
   body { display: block; padding-left: 250px; box-sizing: border-box; }
@@ -121,39 +128,5 @@ export const SWAGGER_CUSTOM_JS = `
     };
 
     buildNav();
-
-    /**
-     * Token automation: a successful register, login or refresh from "Try it out" authorizes Swagger,
-     * and the token is restored after a page reload.
-     */
-    const AUTH_KEY = 'swagger-auth';
-    const authorize = (token) => {
-      if (token && window.ui) window.ui.preauthorizeApiKey('bearer', token);
-    };
-    const getStoredToken = () => {
-      try { return localStorage.getItem(AUTH_KEY); }
-      catch { return null; }
-    };
-    const setStoredToken = (token) => {
-      try { localStorage.setItem(AUTH_KEY, token); }
-      catch {}
-    };
-
-    authorize(getStoredToken());
-
-    const originalFetch = window.fetch;
-    window.fetch = async (...args) => {
-      const res = await originalFetch(...args);
-      const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
-      if (/\\/auth\\/(login|register|refresh)$/.test(url) && res.ok) {
-        const body = await res.clone().json().catch(() => null);
-        const token = body?.data?.accessToken;
-        if (token) {
-          setStoredToken(token);
-          authorize(token);
-        }
-      }
-      return res;
-    };
   });
 `;

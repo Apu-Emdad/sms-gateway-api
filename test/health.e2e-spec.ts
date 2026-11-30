@@ -17,9 +17,9 @@ describe('Health (e2e)', () => {
     await app.init();
   });
 
-  it('/api/health (GET)', () => {
+  it('/health (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/health')
+      .get('/health')
       .expect(200)
       .expect({ status: 200, message: 'API is up', data: { status: 'ok' } });
   });

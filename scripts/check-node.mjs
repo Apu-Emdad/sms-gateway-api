@@ -1,6 +1,6 @@
 /**
- * Runs before dev, build, start and test scripts. Native modules (argon2) crash on older Node,
- * so stop early with a clear message instead of a segmentation fault.
+ * Runs before dev, build, start and test scripts. The project needs the Node version in .nvmrc,
+ * so stop early with a clear message instead of a confusing crash.
  */
 import { readFileSync } from 'node:fs';
 
