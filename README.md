@@ -31,6 +31,20 @@ docker compose up --build
 | API docs (Swagger) | `http://localhost:5000/docs`   |
 | Health check       | `http://localhost:5000/health` |
 
+## Seed data
+
+`yarn db:seed` (also run by `docker compose up`) creates two tenants and the price table. These API keys are for local testing only; send one in the `X-API-Key` header, or paste it into Swagger's **Authorize**.
+
+| Tenant    | API key                  | Opening balance |
+| --------- | ------------------------ | --------------- |
+| Acme Bank | `acme-test-key-0001`     | 1,000,000.00    |
+| ShopFast  | `shopfast-test-key-0001` | 1,000,000.00    |
+
+| Prefix | Country              | Price per segment |
+| ------ | -------------------- | ----------------- |
+| `+880` | Bangladesh           | 0.35              |
+| `+971` | United Arab Emirates | 1.20              |
+
 ## Development
 
 ```bash
