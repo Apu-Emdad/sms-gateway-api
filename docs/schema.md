@@ -74,13 +74,13 @@ erDiagram
 
 ## Enums
 
-| Enum               | Values                                                                        |
-| ------------------ | ----------------------------------------------------------------------------- |
+| Enum               | Values                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------- |
 | `MessageStatus`    | `ACCEPTED`, `QUEUED`, `SUBMITTED`, `DELIVERED`, `UNDELIVERED`, `EXPIRED`, `FAILED` |
-| `Encoding`         | `GSM7`, `UCS2`                                                                |
-| `LedgerType`       | `CHARGE`, `REFUND`                                                            |
-| `CarrierDlrStatus` | `DELIVRD`, `UNDELIV`, `EXPIRED` (exactly as the carrier sends them)           |
-| `WebhookStatus`    | `PENDING`, `DELIVERED`, `FAILED`                                              |
+| `Encoding`         | `GSM7`, `UCS2`                                                                     |
+| `LedgerType`       | `CHARGE`, `REFUND`                                                                 |
+| `CarrierDlrStatus` | `DELIVRD`, `UNDELIV`, `EXPIRED` (exactly as the carrier sends them)                |
+| `WebhookStatus`    | `PENDING`, `DELIVERED`, `FAILED`                                                   |
 
 ## Tables
 
@@ -90,13 +90,13 @@ Every table also has `id`, `uid` and `created_at`; tables that change have `upda
 
 A business customer that sends SMS. Created by the seed.
 
-| Column            | Type   | Null | Notes                                                        |
-| ----------------- | ------ | ---- | ------------------------------------------------------------ |
-| `name`            | `text` | no   | Unique                                                       |
+| Column            | Type   | Null | Notes                                                                  |
+| ----------------- | ------ | ---- | ---------------------------------------------------------------------- |
+| `name`            | `text` | no   | Unique                                                                 |
 | `api_key_hash`    | `text` | no   | Unique. SHA-256 of the API key, as hex; the key itself is never stored |
-| `opening_balance` | `int`  | no   | Starting prepaid balance. CHECK `>= 0`                       |
-| `balance`         | `int`  | no   | Current balance. CHECK `>= 0`, so it can never go negative   |
-| `callback_url`    | `text` | yes  | Where final status updates are sent                          |
+| `opening_balance` | `int`  | no   | Starting prepaid balance. CHECK `>= 0`                                 |
+| `balance`         | `int`  | no   | Current balance. CHECK `>= 0`, so it can never go negative             |
+| `callback_url`    | `text` | yes  | Where final status updates are sent                                    |
 
 ### `prices`
 
@@ -110,67 +110,67 @@ A business customer that sends SMS. Created by the seed.
 
 One SMS. The table is also the queue: a message is due when `status` is `ACCEPTED` or `QUEUED` and `next_attempt_at <= now()`.
 
-| Column            | Type            | Null | Notes                                                                 |
-| ----------------- | --------------- | ---- | --------------------------------------------------------------------- |
-| `tenant_id`       | `bigint`        | no   | FK → `tenants.id`, on delete restrict                                 |
-| `to_number`       | `text`          | no   | E.164, e.g. `+8801711000001`                                          |
-| `sender`          | `text`          | no   | Sender ID (`from` in the API)                                         |
-| `text`            | `text`          | no   |                                                                       |
-| `client_ref`      | `text`          | yes  | The tenant's own reference                                            |
-| `encoding`        | `Encoding`      | no   |                                                                       |
-| `segments`        | `int`           | no   | CHECK `> 0`                                                           |
-| `price`           | `int`           | no   | `segments × price_per_segment`, charged on accept. CHECK `> 0`        |
-| `status`          | `MessageStatus` | no   | Default `ACCEPTED`. Only moves forward                                |
-| `attempts`        | `int`           | no   | Carrier submit attempts so far                                        |
-| `next_attempt_at` | `timestamp(3)`  | no   | When a worker may try it next. Default `now()`; moved forward on retry |
+| Column            | Type            | Null | Notes                                                                                           |
+| ----------------- | --------------- | ---- | ----------------------------------------------------------------------------------------------- |
+| `tenant_id`       | `bigint`        | no   | FK → `tenants.id`, on delete restrict                                                           |
+| `to_number`       | `text`          | no   | E.164, e.g. `+8801711000001`                                                                    |
+| `sender`          | `text`          | no   | Sender ID (`from` in the API)                                                                   |
+| `text`            | `text`          | no   |                                                                                                 |
+| `client_ref`      | `text`          | yes  | The tenant's own reference                                                                      |
+| `encoding`        | `Encoding`      | no   |                                                                                                 |
+| `segments`        | `int`           | no   | CHECK `> 0`                                                                                     |
+| `price`           | `int`           | no   | `segments × price_per_segment`, charged on accept. CHECK `> 0`                                  |
+| `status`          | `MessageStatus` | no   | Default `ACCEPTED`. Only moves forward                                                          |
+| `attempts`        | `int`           | no   | Carrier submit attempts so far                                                                  |
+| `next_attempt_at` | `timestamp(3)`  | no   | When a worker may try it next. Default `now()`; moved forward on retry                          |
 | `locked_until`    | `timestamp(3)`  | yes  | Lease while a worker submits it; after it passes, a crashed worker's message is picked up again |
-| `carrier_id`      | `text`          | yes  | Unique. From the carrier's submit response; DLRs are matched by it    |
-| `last_error`      | `text`          | yes  | Last carrier error, for debugging                                     |
-| `submitted_at`    | `timestamp(3)`  | yes  | When it became `SUBMITTED` (OTP latency in the load script)           |
-| `completed_at`    | `timestamp(3)`  | yes  | When it reached a final status                                        |
+| `carrier_id`      | `text`          | yes  | Unique. From the carrier's submit response; DLRs are matched by it                              |
+| `last_error`      | `text`          | yes  | Last carrier error, for debugging                                                               |
+| `submitted_at`    | `timestamp(3)`  | yes  | When it became `SUBMITTED` (OTP latency in the load script)                                     |
+| `completed_at`    | `timestamp(3)`  | yes  | When it reached a final status                                                                  |
 
 ### `message_events`
 
 The status history of a message, one row per change.
 
-| Column       | Type            | Null | Notes                                     |
-| ------------ | --------------- | ---- | ----------------------------------------- |
-| `message_id` | `bigint`        | no   | FK → `messages.id`, on delete cascade     |
-| `status`     | `MessageStatus` | no   | The new status                            |
-| `note`       | `text`          | yes  | Why, e.g. `carrier 503, retry in 2s`      |
+| Column       | Type            | Null | Notes                                 |
+| ------------ | --------------- | ---- | ------------------------------------- |
+| `message_id` | `bigint`        | no   | FK → `messages.id`, on delete cascade |
+| `status`     | `MessageStatus` | no   | The new status                        |
+| `note`       | `text`          | yes  | Why, e.g. `carrier 503, retry in 2s`  |
 
 ### `ledger_entries`
 
 Every charge and refund. The billing rule is `balance = opening_balance - SUM(amount)`.
 
-| Column       | Type         | Null | Notes                                                        |
-| ------------ | ------------ | ---- | ------------------------------------------------------------ |
-| `tenant_id`  | `bigint`     | no   | FK → `tenants.id`, on delete restrict                        |
-| `message_id` | `bigint`     | no   | FK → `messages.id`, on delete restrict                       |
-| `type`       | `LedgerType` | no   |                                                              |
-| `amount`     | `int`        | no   | CHECK: positive for `CHARGE`, negative for `REFUND`          |
+| Column       | Type         | Null | Notes                                               |
+| ------------ | ------------ | ---- | --------------------------------------------------- |
+| `tenant_id`  | `bigint`     | no   | FK → `tenants.id`, on delete restrict               |
+| `message_id` | `bigint`     | no   | FK → `messages.id`, on delete restrict              |
+| `type`       | `LedgerType` | no   |                                                     |
+| `amount`     | `int`        | no   | CHECK: positive for `CHARGE`, negative for `REFUND` |
 
 Unique `(message_id, type)`: a message is charged at most once and refunded at most once.
 
 ### `idempotency_keys`
 
-| Column            | Type     | Null | Notes                                                   |
-| ----------------- | -------- | ---- | ------------------------------------------------------- |
-| `tenant_id`       | `bigint` | no   | FK → `tenants.id`, on delete cascade                    |
-| `key`             | `text`   | no   | The `Idempotency-Key` header. Unique with `tenant_id`   |
-| `request_hash`    | `text`   | no   | SHA-256 of the request body                             |
-| `response_status` | `int`    | yes  | Saved HTTP status of the first response                 |
-| `response_body`   | `jsonb`  | yes  | Saved body of the first response                        |
+| Column            | Type     | Null | Notes                                                 |
+| ----------------- | -------- | ---- | ----------------------------------------------------- |
+| `tenant_id`       | `bigint` | no   | FK → `tenants.id`, on delete cascade                  |
+| `key`             | `text`   | no   | The `Idempotency-Key` header. Unique with `tenant_id` |
+| `request_hash`    | `text`   | no   | SHA-256 of the request body                           |
+| `response_status` | `int`    | yes  | Saved HTTP status of the first response               |
+| `response_body`   | `jsonb`  | yes  | Saved body of the first response                      |
 
 ### `pending_dlrs`
 
 A DLR that arrived before the carrier's submit response, so its `carrier_id` matches no message yet.
 
-| Column              | Type               | Null | Notes                         |
-| ------------------- | ------------------ | ---- | ----------------------------- |
-| `carrier_id`        | `text`             | no   | Not unique: DLRs can repeat   |
-| `status`            | `CarrierDlrStatus` | no   |                               |
-| `carrier_timestamp` | `timestamp(3)`     | no   | `timestamp` from the DLR      |
+| Column              | Type               | Null | Notes                       |
+| ------------------- | ------------------ | ---- | --------------------------- |
+| `carrier_id`        | `text`             | no   | Not unique: DLRs can repeat |
+| `status`            | `CarrierDlrStatus` | no   |                             |
+| `carrier_timestamp` | `timestamp(3)`     | no   | `timestamp` from the DLR    |
 
 ### `webhook_deliveries`
 
@@ -191,14 +191,14 @@ The outbox for tenant callbacks: one row per message that reached a final status
 
 Each index exists for a query that uses it. Unique constraints (`uid`, names, keys) are not repeated here.
 
-| Index                                         | Used by                                                       |
-| --------------------------------------------- | ------------------------------------------------------------- |
+| Index                                           | Used by                                                         |
+| ----------------------------------------------- | --------------------------------------------------------------- |
 | `messages (tenant_id, status, next_attempt_at)` | Worker: next due message of each tenant. List: filter by status |
-| `messages (tenant_id, created_at)`            | List: one tenant's messages, newest first, date range         |
-| `message_events (message_id)`                 | Message detail: its history                                   |
-| `ledger_entries (tenant_id)`                  | Billing check: sum of one tenant's ledger                     |
-| `pending_dlrs (carrier_id)`                   | Worker: DLRs waiting for a carrier_id it just saved           |
-| `webhook_deliveries (status, next_attempt_at)` | Webhook loop: next due delivery                              |
+| `messages (tenant_id, created_at)`              | List: one tenant's messages, newest first, date range           |
+| `message_events (message_id)`                   | Message detail: its history                                     |
+| `ledger_entries (tenant_id)`                    | Billing check: sum of one tenant's ledger                       |
+| `pending_dlrs (carrier_id)`                     | Worker: DLRs waiting for a carrier_id it just saved             |
+| `webhook_deliveries (status, next_attempt_at)`  | Webhook loop: next due delivery                                 |
 
 The `client_ref` filter has no index: it is always combined with the tenant and usually a date range, so it reads few rows.
 

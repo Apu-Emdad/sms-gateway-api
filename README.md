@@ -6,15 +6,15 @@ This is the NestJS version of the project. It follows the structure of [nestjs-s
 
 ## Tech stack
 
-| Area      | Tools                                 |
-| --------- | ------------------------------------- |
-| Runtime   | Node.js 24, TypeScript                |
-| Framework | NestJS 12                             |
-| Database  | PostgreSQL 18, Prisma 7               |
-| Queue     | PostgreSQL (`messages` table)         |
-| Rate limit and live updates | Redis 8             |
-| Testing   | Vitest, Supertest                     |
-| Tooling   | Yarn 4, oxlint, Prettier, Docker      |
+| Area                        | Tools                            |
+| --------------------------- | -------------------------------- |
+| Runtime                     | Node.js 24, TypeScript           |
+| Framework                   | NestJS 12                        |
+| Database                    | PostgreSQL 18, Prisma 7          |
+| Queue                       | PostgreSQL (`messages` table)    |
+| Rate limit and live updates | Redis 8                          |
+| Testing                     | Vitest, Supertest                |
+| Tooling                     | Yarn 4, oxlint, Prettier, Docker |
 
 ## Quick start
 
