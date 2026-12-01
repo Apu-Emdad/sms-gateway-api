@@ -1,4 +1,5 @@
-// Design and rationale: docs/schema.md. The gateway tables are added in issue #2.
+// Design and rationale: docs/schema.md
+// Money columns are whole numbers in minor units (1 = 0.01 of the billing currency).
 
 generator client {
   provider = "prisma-client"
@@ -7,4 +8,189 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum MessageStatus {
+  ACCEPTED
+  QUEUED
+  SUBMITTED
+  DELIVERED
+  UNDELIVERED
+  EXPIRED
+  FAILED
+}
+
+enum Encoding {
+  GSM7
+  UCS2
+}
+
+enum LedgerType {
+  CHARGE
+  REFUND
+}
+
+// DLR status values exactly as the carrier sends them
+enum CarrierDlrStatus {
+  DELIVRD
+  UNDELIV
+  EXPIRED
+}
+
+enum WebhookStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+model Tenant {
+  id             BigInt   @id @default(autoincrement())
+  uid            String   @unique @default(dbgenerated("generate_uid()"))
+  name           String   @unique
+  apiKeyHash     String   @unique @map("api_key_hash")
+  openingBalance Int      @map("opening_balance")
+  balance        Int
+  callbackUrl    String?  @map("callback_url")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  messages          Message[]
+  ledgerEntries     LedgerEntry[]
+  idempotencyKeys   IdempotencyKey[]
+  webhookDeliveries WebhookDelivery[]
+
+  @@map("tenants")
+}
+
+model Price {
+  id              BigInt   @id @default(autoincrement())
+  uid             String   @unique @default(dbgenerated("generate_uid()"))
+  prefix          String   @unique
+  country         String
+  pricePerSegment Int      @map("price_per_segment")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("prices")
+}
+
+model Message {
+  id            BigInt        @id @default(autoincrement())
+  uid           String        @unique @default(dbgenerated("generate_uid()"))
+  tenantId      BigInt        @map("tenant_id")
+  toNumber      String        @map("to_number")
+  sender        String
+  text          String
+  clientRef     String?       @map("client_ref")
+  encoding      Encoding
+  segments      Int
+  price         Int
+  status        MessageStatus @default(ACCEPTED)
+  attempts      Int           @default(0)
+  nextAttemptAt DateTime      @default(now()) @map("next_attempt_at")
+  lockedUntil   DateTime?     @map("locked_until")
+  carrierId     String?       @unique @map("carrier_id")
+  lastError     String?       @map("last_error")
+  submittedAt   DateTime?     @map("submitted_at")
+  completedAt   DateTime?     @map("completed_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  tenantInfo      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  events          MessageEvent[]
+  ledgerEntries   LedgerEntry[]
+  webhookDelivery WebhookDelivery?
+
+  // Worker: next due message per tenant. List: one tenant's messages by status.
+  @@index([tenantId, status, nextAttemptAt])
+  // List: one tenant's messages, newest first, by date range.
+  @@index([tenantId, createdAt])
+  @@map("messages")
+}
+
+model MessageEvent {
+  id        BigInt        @id @default(autoincrement())
+  uid       String        @unique @default(dbgenerated("generate_uid()"))
+  messageId BigInt        @map("message_id")
+  status    MessageStatus
+  note      String?
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  messageInfo Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  // Message detail: the history of one message.
+  @@index([messageId])
+  @@map("message_events")
+}
+
+model LedgerEntry {
+  id        BigInt     @id @default(autoincrement())
+  uid       String     @unique @default(dbgenerated("generate_uid()"))
+  tenantId  BigInt     @map("tenant_id")
+  messageId BigInt     @map("message_id")
+  type      LedgerType
+  // Positive for a charge, negative for a refund, so balance = opening_balance - SUM(amount).
+  amount    Int
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  tenantInfo  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  messageInfo Message @relation(fields: [messageId], references: [id], onDelete: Restrict)
+
+  // At most one charge and one refund per message.
+  @@unique([messageId, type])
+  // Billing check: sum of one tenant's ledger.
+  @@index([tenantId])
+  @@map("ledger_entries")
+}
+
+model IdempotencyKey {
+  id             BigInt   @id @default(autoincrement())
+  uid            String   @unique @default(dbgenerated("generate_uid()"))
+  tenantId       BigInt   @map("tenant_id")
+  key            String
+  requestHash    String   @map("request_hash")
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenantInfo Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+  @@map("idempotency_keys")
+}
+
+// A DLR that arrived before the submit response, kept until its carrier_id is known.
+model PendingDlr {
+  id               BigInt           @id @default(autoincrement())
+  uid              String           @unique @default(dbgenerated("generate_uid()"))
+  carrierId        String           @map("carrier_id")
+  status           CarrierDlrStatus
+  carrierTimestamp DateTime         @map("carrier_timestamp")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  // Worker: DLRs waiting for a carrier_id it just saved.
+  @@index([carrierId])
+  @@map("pending_dlrs")
+}
+
+model WebhookDelivery {
+  id            BigInt        @id @default(autoincrement())
+  uid           String        @unique @default(dbgenerated("generate_uid()"))
+  tenantId      BigInt        @map("tenant_id")
+  messageId     BigInt        @unique @map("message_id")
+  url           String
+  payload       Json
+  status        WebhookStatus @default(PENDING)
+  attempts      Int           @default(0)
+  nextAttemptAt DateTime      @default(now()) @map("next_attempt_at")
+  lastError     String?       @map("last_error")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  tenantInfo  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  messageInfo Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  // Webhook loop: next due delivery.
+  @@index([status, nextAttemptAt])
+  @@map("webhook_deliveries")
 }
