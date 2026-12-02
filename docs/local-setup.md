@@ -46,6 +46,7 @@ The app validates `.env` on startup and exits with a list of the missing or inva
 | Redis 8                       | `6381`                  | `sms-gateway-nest-redis`        |
 | API                           | `5000` (`PORT`)         | `sms-gateway-nest-api`          |
 | Mock carrier                  | `5002` (`CARRIER_PORT`) | `sms-gateway-nest-mock-carrier` |
+| Worker (one or more)          | none                    | `sms-gateway-nest-worker-1`, …  |
 | Migrations and seed (one-off) | none                    | `sms-gateway-nest-migrate`      |
 
 Host ports are set in `.env` (`POSTGRES_PORT`, `REDIS_PORT`, `CARRIER_PORT`). They avoid 5432 and 6379 so they don't clash with a locally installed PostgreSQL or Redis.
@@ -66,6 +67,18 @@ Try it:
 curl -X POST localhost:5002/submit -H 'Content-Type: application/json' \
   -d '{"message_id":"m1","to":"+8801711000001","from":"ACME","text":"Your OTP is 4821","encoding":"GSM7"}'
 ```
+
+## Worker
+
+A third Nest app in `src/worker/`, with no HTTP server. It submits queued messages to the carrier and saves the result. Start it in Docker with `docker compose up -d worker` (several with `--scale worker=2`), or on the host with `yarn worker:dev`.
+
+- **Queue:** the `messages` table. A message is due when it is `ACCEPTED` or `QUEUED`, `next_attempt_at` has passed and no lease (`locked_until`) is on it. A claim takes one with `FOR UPDATE SKIP LOCKED` and sets a lease of `WORKER_LEASE_MS`, so a crashed worker's message is claimed again when the lease runs out.
+- **Fairness:** claims take tenants in turn (round robin), so one tenant's big campaign never blocks another tenant's OTP.
+- **Rate limit:** every submit reserves the next free time in Redis, one every `1000 / WORKER_RATE_LIMIT_PER_SECOND` ms, shared by all workers.
+- **Outcome:** `200` → `SUBMITTED` (and an early DLR is applied); `429`, `503`, a timeout or a network error → `QUEUED` with a backoff of 1, 2, 4 … 30 s; `400` or no retries left (`WORKER_MAX_ATTEMPTS`) → `FAILED` and refunded once.
+- A retry sends the same `message_id`, so a carrier that already took the message returns the same `carrier_id` instead of sending a second SMS.
+- **Idle:** when the queue is empty, only one slot per worker polls (every `WORKER_POLL_MS`, for retries and expired leases); the others wait. After saving messages, the send API publishes on the Redis channel `queue:new-messages`, which wakes every worker's slots at once. If Redis is down, the poll still finds the messages.
+- `WORKER_CONCURRENCY` slots run side by side in each worker. Settings are in `.env.example`; the rules for each are in `src/worker/worker.env.ts`. Retries and failures are logged: `docker compose logs -f worker`.
 
 ## Connect with DataGrip
 

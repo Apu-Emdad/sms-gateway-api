@@ -3,11 +3,14 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import { quote, type Quote } from '../../common/utils/sms/price.js';
 import type { Tenant } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { NEW_MESSAGES_CHANNEL } from '../../infra/redis/channels.js';
+import { RedisService } from '../../infra/redis/redis.service.js';
 import type { SendBatchDto } from './dto/send-batch.dto.js';
 import type { SendMessageDto } from './dto/send-message.dto.js';
 import { IdempotencyService } from './idempotency.service.js';
@@ -32,9 +35,12 @@ interface AcceptedMessage {
  */
 @Injectable()
 export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly idempotency: IdempotencyService,
+    private readonly redis: RedisService,
   ) {}
 
   async sendOne(
@@ -62,7 +68,8 @@ export class MessagesService {
     const quotes = await this.getQuotes(route, items);
     const total = quotes.reduce((sum, item) => sum + item.price, 0);
 
-    return this.prisma.$transaction(async (tx) => {
+    let created = false;
+    const response = await this.prisma.$transaction(async (tx) => {
       // 1. idempotency-Key: a repeat gets the saved response and creates nothing
       let keyId: bigint | undefined;
       if (idempotencyKey) {
@@ -159,8 +166,19 @@ export class MessagesService {
       if (keyId !== undefined) {
         await this.idempotency.saveResponse(tx, keyId, result);
       }
+      created = true;
       return result;
     });
+
+    //6. Wakes idle workers, after the commit so they can already see the new messages.
+    if (created) {
+      this.redis.publish(NEW_MESSAGES_CHANNEL, '1').catch((error: unknown) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`Could not wake the workers: ${reason}`);
+      });
+    }
+
+    return response;
   }
 
   /**

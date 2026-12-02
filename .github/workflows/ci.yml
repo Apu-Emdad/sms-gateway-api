@@ -29,8 +29,8 @@ jobs:
     name: Quality gate
     runs-on: ubuntu-latest
 
-    # --- Throwaway Postgres for the integration tests ------------------------
-    # Lives only for this run; the tests empty its tables.
+    # --- Throwaway Postgres and Redis for the integration tests -------------
+    # Live only for this run; the tests empty the database tables.
     services:
       postgres:
         image: postgres:18-alpine
@@ -42,6 +42,16 @@ jobs:
           - 5433:5432
         options: >-
           --health-cmd "pg_isready -U admin -d sms_gateway_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # Redis for the worker's shared rate limit tests
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6381:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -90,7 +100,7 @@ jobs:
       - name: E2E tests
         run: yarn test:e2e # Prisma is faked and Redis is never called, no database needed
 
-      # --- Integration tests: the real app against the Postgres service -----
+      # --- Integration tests: the real app against the Postgres and Redis services
       - name: Migrate the test database
         run: yarn migrate:deploy
         env:
