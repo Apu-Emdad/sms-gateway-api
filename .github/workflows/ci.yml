@@ -1,5 +1,5 @@
 # =============================================================================
-# CI PIPELINE: lint, typecheck, test, build
+# CI PIPELINE: lint, typecheck, tests, build
 # Runs on every PR and every push to main. Nothing is deployed.
 # =============================================================================
 
@@ -28,6 +28,26 @@ jobs:
   check:
     name: Quality gate
     runs-on: ubuntu-latest
+
+    # --- Throwaway Postgres for the integration tests ------------------------
+    # Lives only for this run; the tests empty its tables.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: admin
+          POSTGRES_DB: sms_gateway_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U admin -d sms_gateway_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://admin:admin@localhost:5433/sms_gateway_test
 
     steps:
       # --- Get the code ------------------------------------------------------
@@ -68,7 +88,16 @@ jobs:
         run: yarn test
 
       - name: E2E tests
-        run: yarn test:e2e # Prisma and Redis are faked, no database needed
+        run: yarn test:e2e # Prisma is faked and Redis is never called, no database needed
+
+      # --- Integration tests: the real app against the Postgres service -----
+      - name: Migrate the test database
+        run: yarn migrate:deploy
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Integration tests
+        run: yarn test:int
 
       - name: Build
         run: yarn build

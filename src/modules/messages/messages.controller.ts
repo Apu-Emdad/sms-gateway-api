@@ -1,0 +1,64 @@
+import { Body, Controller, Headers, Post, Res } from '@nestjs/common';
+import { ApiHeader, ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { CurrentTenant } from '../../common/decorators/current-tenant.decorator.js';
+import {
+  checkIdempotencyKey,
+  IDEMPOTENCY_HEADER,
+} from '../../common/utils/idempotency-key.js';
+import type { Tenant } from '../../generated/prisma/client.js';
+import { SWAGGER_API_KEY } from '../../swagger/swagger-ui.js';
+import { SendBatchDto } from './dto/send-batch.dto.js';
+import { SendMessageDto } from './dto/send-message.dto.js';
+import { MessagesService } from './messages.service.js';
+
+const ApiIdempotencyKey = () =>
+  ApiHeader({
+    name: IDEMPOTENCY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key with the same body returns the first response and creates nothing; with a different body it returns 422.',
+  });
+
+@ApiTags('Messages')
+@ApiSecurity(SWAGGER_API_KEY)
+@Controller('v1/messages')
+export class MessagesController {
+  constructor(private readonly messagesService: MessagesService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Send one SMS' })
+  @ApiIdempotencyKey()
+  async sendOne(
+    @CurrentTenant() tenant: Tenant,
+    @Body() dto: SendMessageDto,
+    @Headers(IDEMPOTENCY_HEADER) idempotencyKey: string | undefined,
+    @Res() res: Response,
+  ) {
+    const result = await this.messagesService.sendOne(
+      tenant,
+      dto,
+      checkIdempotencyKey(idempotencyKey),
+    );
+    res.status(result.status).json(result);
+  }
+
+  @Post('batch')
+  @ApiOperation({
+    summary: 'Send up to 1,000 SMS; any invalid item rejects all',
+  })
+  @ApiIdempotencyKey()
+  async sendBatch(
+    @CurrentTenant() tenant: Tenant,
+    @Body() dto: SendBatchDto,
+    @Headers(IDEMPOTENCY_HEADER) idempotencyKey: string | undefined,
+    @Res() res: Response,
+  ) {
+    const result = await this.messagesService.sendBatch(
+      tenant,
+      dto,
+      checkIdempotencyKey(idempotencyKey),
+    );
+    res.status(result.status).json(result);
+  }
+}
