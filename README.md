@@ -88,6 +88,7 @@ More detail is in [docs/local-setup.md](docs/local-setup.md).
 ```
 src/
   common/       API key guard, decorators, error filter and logger, Result interface
+    utils/sms/  encoding, segment count, E.164 check and price (pure functions)
   config/       environment validation
   health/       health check
   infra/
