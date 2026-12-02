@@ -45,6 +45,14 @@ docker compose up --build
 | `+880` | Bangladesh           | 0.35              |
 | `+971` | United Arab Emirates | 1.20              |
 
+## Authentication
+
+Every route needs a tenant API key in the `X-API-Key` header, except `/health` (and later the carrier's `/carrier/dlr`). The gateway stores only the SHA-256 hash of each key. A missing or unknown key returns `401`. A tenant only ever sees its own data; another tenant's message returns `404`.
+
+```bash
+curl -H "X-API-Key: acme-test-key-0001" http://localhost:5000/tenants/me
+```
+
 ## Development
 
 ```bash
@@ -79,12 +87,14 @@ More detail is in [docs/local-setup.md](docs/local-setup.md).
 
 ```
 src/
-  common/       decorators, error filter and logger, Result interface
+  common/       API key guard, decorators, error filter and logger, Result interface
   config/       environment validation
   health/       health check
   infra/
     prisma/     Prisma client as a Nest service
     redis/      Redis client as a Nest service
+  modules/
+    tenants/    the calling tenant's account (GET /tenants/me)
   swagger/      Swagger UI tweaks
   mock-carrier/ mock mobile operator: a second Nest app with its own main.ts
 prisma/
