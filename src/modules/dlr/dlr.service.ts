@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import { DLR_TO_MESSAGE_STATUS } from '../../common/utils/sms/dlr-status.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { StatusPublisher } from '../../infra/redis/status-publisher.service.js';
 import type { DlrDto } from './dto/dlr.dto.js';
 
 /**
@@ -13,9 +14,12 @@ import type { DlrDto } from './dto/dlr.dto.js';
  */
 @Injectable()
 export class DlrService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly statusPublisher: StatusPublisher,
+  ) {}
 
-  async apply(dto: DlrDto): Promise<Result> {
+  async receive(dto: DlrDto): Promise<Result> {
     const status = DLR_TO_MESSAGE_STATUS[dto.status];
     const carrierTimestamp = new Date(dto.timestamp);
 
@@ -30,7 +34,7 @@ export class DlrService {
       // 1. SUBMITTED -> final; only a SUBMITTED message moves, so status only goes forward
       const message = await tx.message.findUnique({
         where: { carrierId: dto.carrier_id },
-        select: { id: true },
+        select: { id: true, uid: true, tenantId: true },
       });
 
       if (message) {
@@ -39,12 +43,12 @@ export class DlrService {
           data: { status, completedAt: carrierTimestamp },
         });
         // Already final: a duplicate or a late DLR
-        if (count === 0) return 'ignored';
+        if (count === 0) return { kind: 'ignored' as const };
 
         await tx.messageEvent.create({
           data: { messageId: message.id, status, note: `DLR ${dto.status}` },
         });
-        return 'applied';
+        return { kind: 'applied' as const, message };
       }
 
       // 2. No message has this carrier_id yet: the submit response is still on its way
@@ -55,14 +59,25 @@ export class DlrService {
           carrierTimestamp,
         },
       });
-      return 'pending';
+      return { kind: 'pending' as const };
     });
+
+    // Live stream, after the commit
+    if (outcome.kind === 'applied') {
+      this.statusPublisher.publish([
+        {
+          tenantId: outcome.message.tenantId,
+          uid: outcome.message.uid,
+          status,
+        },
+      ]);
+    }
 
     const messages = {
       applied: 'DLR applied',
       ignored: 'DLR ignored: the message already has a final status',
       pending: 'DLR stored until the submit response arrives',
     };
-    return { status: 200, message: messages[outcome] };
+    return { status: 200, message: messages[outcome.kind] };
   }
 }

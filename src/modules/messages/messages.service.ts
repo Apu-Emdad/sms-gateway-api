@@ -4,21 +4,50 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import { quote, type Quote } from '../../common/utils/sms/price.js';
-import type { Tenant } from '../../generated/prisma/client.js';
+import type { Prisma, Tenant } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { NEW_MESSAGES_CHANNEL } from '../../infra/redis/channels.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
+import { StatusPublisher } from '../../infra/redis/status-publisher.service.js';
+import type { ListMessagesDto } from './dto/list-messages.dto.js';
 import type { SendBatchDto } from './dto/send-batch.dto.js';
 import type { SendMessageDto } from './dto/send-message.dto.js';
 import { IdempotencyService } from './idempotency.service.js';
 
 type Route = 'single' | 'batch';
 
+// What the read APIs show of a message: the uid, never the internal id
+const MESSAGE_FIELDS = {
+  uid: true,
+  toNumber: true,
+  sender: true,
+  text: true,
+  clientRef: true,
+  encoding: true,
+  segments: true,
+  price: true,
+  status: true,
+  attempts: true,
+  lastError: true,
+  createdAt: true,
+  submittedAt: true,
+  completedAt: true,
+} satisfies Prisma.MessageSelect;
+
+type MessageRow = Prisma.MessageGetPayload<{ select: typeof MESSAGE_FIELDS }>;
+
+const toMessageView = ({ toNumber, sender, ...rest }: MessageRow) => ({
+  to: toNumber,
+  from: sender,
+  ...rest,
+});
+
 interface AcceptedMessage {
-  id: string;
+  uid: string;
   status: string;
   encoding: string;
   segments: number;
@@ -41,6 +70,7 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly idempotency: IdempotencyService,
     private readonly redis: RedisService,
+    private readonly statusPublisher: StatusPublisher,
   ) {}
 
   async sendOne(
@@ -69,6 +99,7 @@ export class MessagesService {
     const total = quotes.reduce((sum, item) => sum + item.price, 0);
 
     let created = false;
+    let createdUids: string[] = [];
     const response = await this.prisma.$transaction(async (tx) => {
       // 1. idempotency-Key: a repeat gets the saved response and creates nothing
       let keyId: bigint | undefined;
@@ -138,7 +169,7 @@ export class MessagesService {
       });
 
       const accepted: AcceptedMessage[] = messages.map((message) => ({
-        id: message.uid,
+        uid: message.uid,
         status: message.status,
         encoding: message.encoding,
         segments: message.segments,
@@ -167,6 +198,7 @@ export class MessagesService {
         await this.idempotency.saveResponse(tx, keyId, result);
       }
       created = true;
+      createdUids = messages.map((message) => message.uid);
       return result;
     });
 
@@ -176,9 +208,94 @@ export class MessagesService {
         const reason = error instanceof Error ? error.message : String(error);
         this.logger.warn(`Could not wake the workers: ${reason}`);
       });
+      // 7. Live stream: the new messages appear as ACCEPTED
+      this.statusPublisher.publish(
+        createdUids.map((uid) => ({
+          tenantId: tenant.id,
+          uid,
+          status: 'ACCEPTED' as const,
+        })),
+      );
     }
 
     return response;
+  }
+
+  /**
+   * The tenant's messages, newest first, with optional filters and paging.
+   * Always limited to the calling tenant.
+   */
+  async list(tenant: Tenant, dto: ListMessagesDto): Promise<Result> {
+    const filter: Prisma.MessageWhereInput = { tenantId: tenant.id };
+
+    if (dto.status) {
+      filter.status = dto.status;
+    }
+
+    if (dto.client_ref) {
+      filter.clientRef = dto.client_ref;
+    }
+
+    if (dto.from || dto.to) {
+      const createdAt: Prisma.DateTimeFilter = {};
+      if (dto.from) createdAt.gte = new Date(dto.from);
+      if (dto.to) createdAt.lt = new Date(dto.to);
+      filter.createdAt = createdAt;
+    }
+
+    const [rows, total] = await Promise.all([
+      this.prisma.message.findMany({
+        where: filter,
+        select: MESSAGE_FIELDS,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (dto.page - 1) * dto.limit,
+        take: dto.limit,
+      }),
+      this.prisma.message.count({ where: filter }),
+    ]);
+
+    return {
+      status: HttpStatus.OK,
+      message: 'Messages found',
+      data: {
+        items: rows.map(toMessageView),
+        page: dto.page,
+        limit: dto.limit,
+        total,
+      },
+    };
+  }
+
+  /**
+   * One message with its event history, oldest event first.
+   * Another tenant's message is "not found", so its existence is not revealed.
+   */
+  async findOne(tenant: Tenant, uid: string): Promise<Result> {
+    const message = await this.prisma.message.findFirst({
+      where: { uid, tenantId: tenant.id },
+      select: {
+        ...MESSAGE_FIELDS,
+        events: {
+          select: { status: true, note: true, createdAt: true },
+          orderBy: { id: 'asc' },
+        },
+      },
+    });
+    if (!message) throw new NotFoundException('Message not found');
+
+    const { events, ...row } = message;
+    return {
+      status: HttpStatus.OK,
+      message: 'Message found',
+      data: {
+        ...toMessageView(row),
+        events: events.map((event) => ({
+          status: event.status,
+          note: event.note,
+          at: event.createdAt,
+        })),
+      },
+    };
   }
 
   /**

@@ -50,7 +50,7 @@ describe('Send API (integration)', () => {
     });
 
     const message = await prisma.message.findUniqueOrThrow({
-      where: { uid: res.body.data.id },
+      where: { uid: res.body.data.uid },
       include: { events: true, ledgerEntries: true },
     });
     expect(message.events.map((event) => event.status)).toEqual(['ACCEPTED']);
@@ -92,7 +92,7 @@ describe('Send API (integration)', () => {
     expect(responses.map((res) => res.status)).toEqual([
       202, 202, 202, 202, 202,
     ]);
-    expect(new Set(responses.map((res) => res.body.data.id)).size).toBe(1);
+    expect(new Set(responses.map((res) => res.body.data.uid)).size).toBe(1);
     expect(await prisma.message.count()).toBe(1);
     expect((await billingOf(prisma, 'Acme Bank')).ledgerCount).toBe(1);
   });

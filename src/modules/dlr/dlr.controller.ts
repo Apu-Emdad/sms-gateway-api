@@ -30,7 +30,7 @@ export class DlrController {
     description: 'Hex HMAC-SHA256 of the raw body with DLR_SECRET',
   })
   async receive(@Body() dto: DlrDto, @Res() res: Response) {
-    const result = await this.dlrService.apply(dto);
+    const result = await this.dlrService.receive(dto);
     res.status(result.status).json(result);
   }
 }

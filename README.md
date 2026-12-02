@@ -50,7 +50,7 @@ docker compose up --build
 Every route needs a tenant API key in the `X-API-Key` header, except `/health` and the carrier's `/carrier/dlr`, which is signed instead (see below). The gateway stores only the SHA-256 hash of each key. A missing or unknown key returns `401`. A tenant only ever sees its own data; another tenant's message returns `404`.
 
 ```bash
-curl -H "X-API-Key: acme-test-key-0001" http://localhost:5000/tenants/me
+curl -H "X-API-Key: acme-test-key-0001" http://localhost:5000/v1/balance
 ```
 
 ## Sending SMS
@@ -68,6 +68,23 @@ curl -X POST http://localhost:5000/v1/messages \
 - **Validation:** `to` must be E.164 (`+` and digits, nothing guessed), `from` is 1 to 11 letters or digits, `text` is 1 to 1,600 characters. A destination with no price is rejected. In a batch, one bad item rejects the whole batch, and the errors name each item (`messages.3.to ...`).
 - **Billing:** the price is charged when the message is accepted, in the same transaction that saves it. A conditional update (`balance >= price`) means the balance never goes below zero, even with many sends at once. Too little balance returns `402`.
 - **Idempotency:** with an `Idempotency-Key`, the same key and body return the first response and create nothing new; the same key with another body returns `422`. A failed request saves nothing, so the key can be retried.
+
+## Reading messages
+
+All reads show only the calling tenant's data.
+
+| Route                    | Returns                                                                                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/messages`       | Messages, newest first. Filters: `status`, `from` / `to` (created time), `client_ref`. Paging: `page`, `limit` (max 100)                |
+| `GET /v1/messages/{uid}` | One message with its event history. Another tenant's message returns `404`, the same as an unknown id                                   |
+| `GET /v1/balance`        | Balance, opening balance and a count of messages in each status                                                                         |
+| `GET /v1/stream`         | Live status changes as Server-Sent Events: `ready` once listening, then `status` events (`uid`, `status`, `at`) and a `ping` every 25 s |
+
+Every status change (send API, worker, DLR) is published on the Redis channel `message-status` after its transaction commits. The API keeps one Redis subscriber and sends each change only to the owning tenant's open streams. The stream needs `X-API-Key` like every route, so a browser reads it with `fetch` (`EventSource` cannot send headers).
+
+```bash
+curl -N -H "X-API-Key: acme-test-key-0001" http://localhost:5000/v1/stream
+```
 
 ## Delivery receipts
 
@@ -143,8 +160,9 @@ src/
     redis/      Redis client as a Nest service
   modules/
     dlr/        carrier delivery receipts (POST /carrier/dlr)
-    messages/   send API: validation, billing, idempotency
-    tenants/    the calling tenant's account (GET /tenants/me)
+    messages/   send API (validation, billing, idempotency) and message reads
+    stream/     live status changes (GET /v1/stream, Server-Sent Events)
+    tenants/    the calling tenant's balance and counts (GET /v1/balance)
   swagger/      Swagger UI tweaks
   mock-carrier/ mock mobile operator: a second Nest app with its own main.ts
   worker/       submits queued messages to the carrier: a third Nest app, no HTTP

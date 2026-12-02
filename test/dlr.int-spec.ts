@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type { PrismaService } from '../src/infra/prisma/prisma.service.js';
+import { StatusPublisher } from '../src/infra/redis/status-publisher.service.js';
 import { OutcomeService } from '../src/worker/outcome.service.js';
 import type { ClaimedMessage } from '../src/worker/queue.service.js';
 import { createTestApp, resetDatabase, seedMessage } from './int/test-app.js';
@@ -51,7 +52,11 @@ describe('DLR endpoint (integration)', () => {
 
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
-    outcomes = new OutcomeService(prisma, app.get(ConfigService));
+    outcomes = new OutcomeService(
+      prisma,
+      app.get(ConfigService),
+      app.get(StatusPublisher),
+    );
   });
 
   afterAll(async () => {

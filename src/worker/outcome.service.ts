@@ -2,7 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DLR_TO_MESSAGE_STATUS } from '../common/utils/sms/dlr-status.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import type { MessageStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../infra/prisma/prisma.service.js';
+import { StatusPublisher } from '../infra/redis/status-publisher.service.js';
 import type { SubmitOutcome } from './carrier.client.js';
 import type { ClaimedMessage } from './queue.service.js';
 import type { WorkerEnv } from './worker.env.js';
@@ -23,6 +25,7 @@ export class OutcomeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<WorkerEnv, true>,
+    private readonly statusPublisher: StatusPublisher,
   ) {}
 
   async apply(message: ClaimedMessage, outcome: SubmitOutcome): Promise<void> {
@@ -52,7 +55,7 @@ export class OutcomeService {
    * finds the carrier_id saved, never neither.
    */
   async markSubmitted(message: ClaimedMessage, carrierId: string) {
-    await this.prisma.$transaction(async (tx) => {
+    const changed = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.message.updateMany({
         where: { id: message.id, status: { in: [...IN_QUEUE] } },
         data: {
@@ -64,7 +67,7 @@ export class OutcomeService {
         },
       });
       // Already past the queue, e.g. a slot whose lease ran out submitted it too
-      if (count === 0) return;
+      if (count === 0) return [];
 
       await tx.messageEvent.create({
         data: {
@@ -75,8 +78,12 @@ export class OutcomeService {
       });
 
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${carrierId}))`;
-      await this.applyPendingDlr(tx, message.id, carrierId);
+      const dlrStatus = await this.applyPendingDlr(tx, message.id, carrierId);
+      return dlrStatus
+        ? (['SUBMITTED', dlrStatus] as const)
+        : (['SUBMITTED'] as const);
     });
+    this.publish(message, changed);
   }
 
   // A DLR stored before the carrier_id was known: apply the first one, drop them all
@@ -84,12 +91,12 @@ export class OutcomeService {
     tx: Prisma.TransactionClient,
     messageId: bigint,
     carrierId: string,
-  ) {
+  ): Promise<MessageStatus | null> {
     const pending = await tx.pendingDlr.findFirst({
       where: { carrierId },
       orderBy: { createdAt: 'asc' },
     });
-    if (!pending) return;
+    if (!pending) return null;
 
     const status = DLR_TO_MESSAGE_STATUS[pending.status];
     await tx.message.update({
@@ -104,12 +111,13 @@ export class OutcomeService {
       },
     });
     await tx.pendingDlr.deleteMany({ where: { carrierId } });
+    return status;
   }
 
   // QUEUED again, due after a backoff that doubles with each attempt
   async scheduleRetry(message: ClaimedMessage, reason: string) {
     const delayMs = backoffMs(message.attempts);
-    await this.prisma.$transaction(async (tx) => {
+    const changed = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.message.updateMany({
         where: { id: message.id, status: { in: [...IN_QUEUE] } },
         data: {
@@ -119,7 +127,7 @@ export class OutcomeService {
           lastError: reason,
         },
       });
-      if (count === 0) return;
+      if (count === 0) return false;
 
       await tx.messageEvent.create({
         data: {
@@ -128,7 +136,9 @@ export class OutcomeService {
           note: `attempt ${message.attempts} failed: ${reason}; next try in ${Math.round(delayMs / 1000)} s`,
         },
       });
+      return true;
     });
+    if (changed) this.publish(message, ['QUEUED']);
     this.logger.log(
       `${message.uid} retry in ${delayMs} ms (attempt ${message.attempts}: ${reason})`,
     );
@@ -139,7 +149,7 @@ export class OutcomeService {
    * The unique (message_id, type) index on the ledger makes a second refund impossible.
    */
   async fail(message: ClaimedMessage, reason: string) {
-    await this.prisma.$transaction(async (tx) => {
+    const changed = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.message.updateMany({
         where: { id: message.id, status: { in: [...IN_QUEUE] } },
         data: {
@@ -149,7 +159,7 @@ export class OutcomeService {
           lastError: reason,
         },
       });
-      if (count === 0) return;
+      if (count === 0) return false;
 
       await tx.ledgerEntry.create({
         data: {
@@ -170,8 +180,21 @@ export class OutcomeService {
           note: `${reason}; refunded ${message.price}`,
         },
       });
+      return true;
     });
+    if (changed) this.publish(message, ['FAILED']);
     this.logger.warn(`${message.uid} failed and refunded: ${reason}`);
+  }
+
+  // Live stream, after the commit
+  private publish(message: ClaimedMessage, statuses: readonly MessageStatus[]) {
+    this.statusPublisher.publish(
+      statuses.map((status) => ({
+        tenantId: message.tenantId,
+        uid: message.uid,
+        status,
+      })),
+    );
   }
 }
 

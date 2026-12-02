@@ -8,16 +8,16 @@ import { TenantsService } from './tenants.service.js';
 
 @ApiTags('Tenants')
 @ApiSecurity(SWAGGER_API_KEY)
-@Controller('tenants')
+@Controller('v1')
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) {}
 
-  @Get('me')
+  @Get('balance')
   @ApiOperation({
-    summary: 'The tenant that owns the API key, with its balance',
+    summary: 'Balance and a count of messages per status',
   })
-  getMe(@CurrentTenant() tenant: Tenant, @Res() res: Response) {
-    const result = this.tenantsService.getMe(tenant);
+  async getBalance(@CurrentTenant() tenant: Tenant, @Res() res: Response) {
+    const result = await this.tenantsService.getBalance(tenant);
     res.status(result.status).json(result);
   }
 }
