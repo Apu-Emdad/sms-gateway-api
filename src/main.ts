@@ -16,7 +16,10 @@ import {
 const DOCS_PATH = 'docs';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody: the DLR signature is checked on the exact bytes the carrier sent
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
   configureApp(app);
 
   const swaggerConfig = new DocumentBuilder()

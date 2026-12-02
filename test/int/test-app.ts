@@ -16,7 +16,9 @@ export async function createTestApp() {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({
+    rawBody: true,
+  });
   configureApp(app);
   // Listening first lets many requests run at the same time in one test
   await app.listen(0);

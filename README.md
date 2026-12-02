@@ -47,7 +47,7 @@ docker compose up --build
 
 ## Authentication
 
-Every route needs a tenant API key in the `X-API-Key` header, except `/health` (and later the carrier's `/carrier/dlr`). The gateway stores only the SHA-256 hash of each key. A missing or unknown key returns `401`. A tenant only ever sees its own data; another tenant's message returns `404`.
+Every route needs a tenant API key in the `X-API-Key` header, except `/health` and the carrier's `/carrier/dlr`, which is signed instead (see below). The gateway stores only the SHA-256 hash of each key. A missing or unknown key returns `401`. A tenant only ever sees its own data; another tenant's message returns `404`.
 
 ```bash
 curl -H "X-API-Key: acme-test-key-0001" http://localhost:5000/tenants/me
@@ -68,6 +68,15 @@ curl -X POST http://localhost:5000/v1/messages \
 - **Validation:** `to` must be E.164 (`+` and digits, nothing guessed), `from` is 1 to 11 letters or digits, `text` is 1 to 1,600 characters. A destination with no price is rejected. In a batch, one bad item rejects the whole batch, and the errors name each item (`messages.3.to ...`).
 - **Billing:** the price is charged when the message is accepted, in the same transaction that saves it. A conditional update (`balance >= price`) means the balance never goes below zero, even with many sends at once. Too little balance returns `402`.
 - **Idempotency:** with an `Idempotency-Key`, the same key and body return the first response and create nothing new; the same key with another body returns `422`. A failed request saves nothing, so the key can be retried.
+
+## Delivery receipts
+
+The carrier sends a delivery receipt (DLR) to `POST /carrier/dlr` with the final result: `DELIVRD`, `UNDELIV` or `EXPIRED`. The message becomes `DELIVERED`, `UNDELIVERED` or `EXPIRED`.
+
+- **Signature:** `X-Signature` must be the hex HMAC-SHA256 of the raw body with `DLR_SECRET`. A missing or wrong signature returns `401` and changes nothing.
+- **Forward only:** only a `SUBMITTED` message moves. A duplicate or later DLR for a message that already has a final status does nothing.
+- **Early DLR:** a DLR can arrive before the carrier's submit response, when no message has its `carrier_id` yet. It is kept in `pending_dlrs` and applied by the worker when it saves the `carrier_id`. Both take a Postgres advisory lock on the `carrier_id`, so the DLR is never lost between them.
+- **No refund:** `UNDELIVERED` and `EXPIRED` stay charged, since the carrier took the message.
 
 ## Development
 
@@ -133,6 +142,7 @@ src/
     prisma/     Prisma client as a Nest service
     redis/      Redis client as a Nest service
   modules/
+    dlr/        carrier delivery receipts (POST /carrier/dlr)
     messages/   send API: validation, billing, idempotency
     tenants/    the calling tenant's account (GET /tenants/me)
   swagger/      Swagger UI tweaks
