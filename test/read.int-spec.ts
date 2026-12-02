@@ -206,12 +206,12 @@ describe('Read APIs and live stream (integration)', () => {
       });
 
       expect((await acme.next('status')).data).toEqual({
-        id: acmeMessage.body.data.uid,
+        uid: acmeMessage.body.data.uid,
         status: 'ACCEPTED',
         at: expect.any(String),
       });
       // ShopFast's first event is its own message, so Acme's never reached it
-      expect((await shopFast.next('status')).data.id).toBe(
+      expect((await shopFast.next('status')).data.uid).toBe(
         shopFastMessage.body.data.uid,
       );
     } finally {
