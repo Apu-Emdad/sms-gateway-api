@@ -81,6 +81,36 @@ services:
       timeout: 5s
       retries: 10
 
+  # Stands in for the mobile operator: a second Nest app (src/mock-carrier) in the same image
+  mock-carrier:
+    build:
+      context: .
+      target: runtime
+    image: sms-gateway-nest-mock-carrier
+    command: ['node', 'dist/mock-carrier/main.js']
+    container_name: sms-gateway-nest-mock-carrier
+    restart: unless-stopped
+    env_file: .env
+    # host.docker.internal is the host machine: it reaches the API whether it runs
+    # in Docker (published port) or on the host with yarn dev
+    environment:
+      CARRIER_GATEWAY_URL: http://host.docker.internal:${PORT}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '${CARRIER_PORT}:${CARRIER_PORT}'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:' + process.env.CARRIER_PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres-data:
   redis-data:

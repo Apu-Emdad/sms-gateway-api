@@ -65,6 +65,7 @@ More detail is in [docs/local-setup.md](docs/local-setup.md).
 | Command               | What it does                                           |
 | --------------------- | ------------------------------------------------------ |
 | `yarn dev`            | Start the API in watch mode                            |
+| `yarn carrier:dev`    | Start the mock carrier in watch mode                   |
 | `yarn build`          | Generate the Prisma client and compile to `dist/`      |
 | `yarn lint`           | Run oxlint                                             |
 | `yarn typecheck`      | Type-check the whole project                           |
@@ -85,6 +86,7 @@ src/
     prisma/     Prisma client as a Nest service
     redis/      Redis client as a Nest service
   swagger/      Swagger UI tweaks
+  mock-carrier/ mock mobile operator: a second Nest app with its own main.ts
 prisma/
   schema.prisma database schema
   migrations/   SQL migrations
@@ -94,7 +96,7 @@ test/           end-to-end tests
 
 ## Documentation
 
-- [Local setup](docs/local-setup.md): running the project, services and ports
+- [Local setup](docs/local-setup.md): running the project, services, ports and the mock carrier
 - [Database schema](docs/schema.md): tables and conventions
 
 ## License
