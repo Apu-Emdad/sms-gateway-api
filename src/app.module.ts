@@ -9,6 +9,7 @@ import { validateEnv } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
+import { MessagesModule } from './modules/messages/messages.module.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
 
 @Module({
@@ -22,6 +23,7 @@ import { TenantsModule } from './modules/tenants/tenants.module.js';
     RedisModule,
     ErrorLoggerModule,
     TenantsModule,
+    MessagesModule,
   ],
   controllers: [HealthController],
   providers: [

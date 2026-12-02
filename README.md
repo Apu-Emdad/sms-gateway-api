@@ -53,6 +53,22 @@ Every route needs a tenant API key in the `X-API-Key` header, except `/health` (
 curl -H "X-API-Key: acme-test-key-0001" http://localhost:5000/tenants/me
 ```
 
+## Sending SMS
+
+`POST /v1/messages` sends one message and `POST /v1/messages/batch` sends up to 1,000. Both return `202` with status `ACCEPTED` right away; a worker submits the message to the carrier in the background.
+
+```bash
+curl -X POST http://localhost:5000/v1/messages \
+  -H "X-API-Key: acme-test-key-0001" \
+  -H "Idempotency-Key: otp-123" \
+  -H "Content-Type: application/json" \
+  -d '{"to": "+8801711000001", "from": "ACME", "text": "Your OTP is 123456"}'
+```
+
+- **Validation:** `to` must be E.164 (`+` and digits, nothing guessed), `from` is 1 to 11 letters or digits, `text` is 1 to 1,600 characters. A destination with no price is rejected. In a batch, one bad item rejects the whole batch, and the errors name each item (`messages.3.to ...`).
+- **Billing:** the price is charged when the message is accepted, in the same transaction that saves it. A conditional update (`balance >= price`) means the balance never goes below zero, even with many sends at once. Too little balance returns `402`.
+- **Idempotency:** with an `Idempotency-Key`, the same key and body return the first response and create nothing new; the same key with another body returns `422`. A failed request saves nothing, so the key can be retried.
+
 ## Development
 
 ```bash
@@ -79,9 +95,30 @@ More detail is in [docs/local-setup.md](docs/local-setup.md).
 | `yarn typecheck`      | Type-check the whole project                           |
 | `yarn test`           | Run unit tests                                         |
 | `yarn test:e2e`       | Run end-to-end tests                                   |
+| `yarn test:int`       | Run integration tests against the test database        |
 | `yarn migrate:dev`    | Create and apply a migration after changing the schema |
 | `yarn migrate:deploy` | Apply pending migrations                               |
 | `yarn db:seed`        | Create the seed data                                   |
+
+## Tests
+
+| Kind        | Command         | Needs                                     |
+| ----------- | --------------- | ----------------------------------------- |
+| Unit        | `yarn test`     | nothing                                   |
+| End-to-end  | `yarn test:e2e` | nothing (the database is faked)           |
+| Integration | `yarn test:int` | the `sms_gateway_test` database, migrated |
+
+The integration tests run the whole app against a real Postgres database and empty its tables, so they use a separate database (`TEST_DATABASE_URL`) and refuse to run on one whose name does not end in `_test`. Create and migrate it once:
+
+```bash
+docker exec sms-gateway-nest-postgres createdb -U admin sms_gateway_test
+```
+
+```bash
+DATABASE_URL=postgresql://admin:admin@localhost:5433/sms_gateway_test yarn migrate:deploy
+```
+
+Run the migrate command again after a new migration. CI runs all three kinds, with its own throwaway Postgres.
 
 ## Project structure
 
@@ -95,6 +132,7 @@ src/
     prisma/     Prisma client as a Nest service
     redis/      Redis client as a Nest service
   modules/
+    messages/   send API: validation, billing, idempotency
     tenants/    the calling tenant's account (GET /tenants/me)
   swagger/      Swagger UI tweaks
   mock-carrier/ mock mobile operator: a second Nest app with its own main.ts
@@ -102,7 +140,7 @@ prisma/
   schema.prisma database schema
   migrations/   SQL migrations
   seed.ts       seed data
-test/           end-to-end tests
+test/           end-to-end and integration tests
 ```
 
 ## Documentation
