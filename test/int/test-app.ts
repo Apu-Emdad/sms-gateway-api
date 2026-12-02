@@ -86,3 +86,45 @@ export async function billingOf(prisma: PrismaService, name: string) {
     ledgerCount: ledger._count,
   };
 }
+
+/**
+ * An ACCEPTED message as the send API would leave it: charged, with its ledger
+ * CHARGE row, so the billing rule still holds. Returns the message row.
+ */
+export async function seedMessage(
+  prisma: PrismaService,
+  tenantName: string,
+  data: { attempts?: number; lockedUntil?: Date | null } = {},
+) {
+  const tenant = await prisma.tenant.findUniqueOrThrow({
+    where: { name: tenantName },
+  });
+  return prisma.$transaction(async (tx) => {
+    await tx.tenant.update({
+      where: { id: tenant.id },
+      data: { balance: { decrement: 35 } },
+    });
+    const message = await tx.message.create({
+      data: {
+        tenantId: tenant.id,
+        toNumber: '+8801711000001',
+        sender: 'TEST',
+        text: 'Hello',
+        encoding: 'GSM7',
+        segments: 1,
+        price: 35,
+        attempts: data.attempts ?? 0,
+        lockedUntil: data.lockedUntil ?? null,
+      },
+    });
+    await tx.ledgerEntry.create({
+      data: {
+        tenantId: tenant.id,
+        messageId: message.id,
+        type: 'CHARGE',
+        amount: 35,
+      },
+    });
+    return message;
+  });
+}

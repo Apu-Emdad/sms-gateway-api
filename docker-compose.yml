@@ -14,7 +14,8 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      test:
+        ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -110,6 +111,29 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Submits queued messages to the carrier: a third Nest app (src/worker) in the same image.
+  # No container_name, so several can run: docker compose up --scale worker=2
+  worker:
+    build:
+      context: .
+      target: runtime
+    image: sms-gateway-nest-worker
+    command: ['node', 'dist/worker/main.js']
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CARRIER_URL: http://mock-carrier:${CARRIER_PORT}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mock-carrier:
+        condition: service_healthy
 
 volumes:
   postgres-data:
