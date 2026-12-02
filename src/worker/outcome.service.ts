@@ -74,7 +74,7 @@ export class OutcomeService {
         },
       });
 
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${carrierId}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${carrierId}))`;
       await this.applyPendingDlr(tx, message.id, carrierId);
     });
   }
