@@ -1,4 +1,13 @@
-import { Body, Controller, Headers, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentTenant } from '../../common/decorators/current-tenant.decorator.js';
@@ -8,6 +17,7 @@ import {
 } from '../../common/utils/idempotency-key.js';
 import type { Tenant } from '../../generated/prisma/client.js';
 import { SWAGGER_API_KEY } from '../../swagger/swagger-ui.js';
+import { ListMessagesDto } from './dto/list-messages.dto.js';
 import { SendBatchDto } from './dto/send-batch.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
 import { MessagesService } from './messages.service.js';
@@ -59,6 +69,30 @@ export class MessagesController {
       dto,
       checkIdempotencyKey(idempotencyKey),
     );
+    res.status(result.status).json(result);
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: 'List messages, newest first; filter by status, date, client_ref',
+  })
+  async list(
+    @CurrentTenant() tenant: Tenant,
+    @Query() dto: ListMessagesDto,
+    @Res() res: Response,
+  ) {
+    const result = await this.messagesService.list(tenant, dto);
+    res.status(result.status).json(result);
+  }
+
+  @Get(':uid')
+  @ApiOperation({ summary: 'One message with its event history' })
+  async findOne(
+    @CurrentTenant() tenant: Tenant,
+    @Param('uid') uid: string,
+    @Res() res: Response,
+  ) {
+    const result = await this.messagesService.findOne(tenant, uid);
     res.status(result.status).json(result);
   }
 }

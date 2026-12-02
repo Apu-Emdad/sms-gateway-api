@@ -33,8 +33,9 @@ const tenants = [
   updatedAt: new Date(),
 }));
 
-// Only what ApiKeyGuard calls: find a tenant by its key hash.
+// Only what the tested routes call: find a tenant by its key hash, count its messages.
 const fakePrisma = {
+  message: { groupBy: () => Promise.resolve([]) },
   tenant: {
     findUnique: ({ where }: { where: { apiKeyHash: string } }) =>
       Promise.resolve(
@@ -66,22 +67,22 @@ describe('API key guard (e2e)', () => {
 
   it('returns 401 without an API key', () => {
     return request(app.getHttpServer())
-      .get('/tenants/me')
+      .get('/v1/balance')
       .expect(401)
       .expect((res) => expect(res.body.message).toBe('Missing API key'));
   });
 
   it('returns 401 with a wrong API key', () => {
     return request(app.getHttpServer())
-      .get('/tenants/me')
+      .get('/v1/balance')
       .set('X-API-Key', 'not-a-real-key')
       .expect(401)
       .expect((res) => expect(res.body.message).toBe('Invalid API key'));
   });
 
-  it("returns each tenant's own account for its key", async () => {
+  it("returns each tenant's own balance for its key", async () => {
     const acme = await request(app.getHttpServer())
-      .get('/tenants/me')
+      .get('/v1/balance')
       .set('X-API-Key', 'acme-test-key-0001')
       .expect(200);
     expect(acme.body.data).toEqual({
@@ -89,11 +90,19 @@ describe('API key guard (e2e)', () => {
       name: 'Acme Bank',
       balance: 100_000_000,
       openingBalance: 100_000_000,
-      callbackUrl: null,
+      counts: {
+        ACCEPTED: 0,
+        QUEUED: 0,
+        SUBMITTED: 0,
+        DELIVERED: 0,
+        UNDELIVERED: 0,
+        EXPIRED: 0,
+        FAILED: 0,
+      },
     });
 
     const shopFast = await request(app.getHttpServer())
-      .get('/tenants/me')
+      .get('/v1/balance')
       .set('X-API-Key', 'shopfast-test-key-0001')
       .expect(200);
     expect(shopFast.body.data.name).toBe('ShopFast');

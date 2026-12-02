@@ -11,6 +11,7 @@ import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 import { DlrModule } from './modules/dlr/dlr.module.js';
 import { MessagesModule } from './modules/messages/messages.module.js';
+import { StreamModule } from './modules/stream/stream.module.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
 
 @Module({
@@ -26,6 +27,7 @@ import { TenantsModule } from './modules/tenants/tenants.module.js';
     TenantsModule,
     MessagesModule,
     DlrModule,
+    StreamModule,
   ],
   controllers: [HealthController],
   providers: [
