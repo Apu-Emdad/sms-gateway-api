@@ -155,6 +155,7 @@ More detail is in [docs/local-setup.md](docs/local-setup.md).
 | `yarn migrate:dev`    | Create and apply a migration after changing the schema                |
 | `yarn migrate:deploy` | Apply pending migrations                                              |
 | `yarn db:seed`        | Create the seed data                                                  |
+| `yarn load-test`      | Run the load test and print its report                                |
 
 ## Tests
 
@@ -175,6 +176,27 @@ DATABASE_URL=postgresql://admin:admin@localhost:5433/sms_gateway_test yarn migra
 ```
 
 Run the migrate command again after a new migration. CI runs all three kinds, with its own throwaway Postgres.
+
+## Load test
+
+[load-test/run.ts](load-test/run.ts) sends 10,000 ShopFast messages in batches of 1,000 and one Acme OTP per second until ShopFast's backlog is drained. When every message of the run is final, it prints:
+
+- total time and the average submit rate
+- OTP time from accepted to `SUBMITTED`, p50 and p95
+- the count per final state
+- a billing check per tenant: balance = opening balance - ledger, one charge per message, one refund per `FAILED` message
+
+It writes real messages to the database in `DATABASE_URL`. Start the stack, then run it from the host:
+
+```bash
+docker compose up --build -d --wait
+```
+
+```bash
+yarn load-test
+```
+
+It exits with 1 if the billing check fails or the run is not final within 15 minutes. `LOAD_TEST_BULK_COUNT`, `LOAD_TEST_TIMEOUT_MS` and `LOAD_TEST_API_URL` change the defaults.
 
 ## Project structure
 
