@@ -95,6 +95,35 @@ The carrier sends a delivery receipt (DLR) to `POST /carrier/dlr` with the final
 - **Early DLR:** a DLR can arrive before the carrier's submit response, when no message has its `carrier_id` yet. It is kept in `pending_dlrs` and applied by the worker when it saves the `carrier_id`. Both take a Postgres advisory lock on the `carrier_id`, so the DLR is never lost between them.
 - **No refund:** `UNDELIVERED` and `EXPIRED` stay charged, since the carrier took the message.
 
+## Webhooks
+
+A tenant can set a callback URL. When one of its messages reaches a final status (`DELIVERED`, `UNDELIVERED`, `EXPIRED` or `FAILED`), the gateway POSTs it there:
+
+```json
+{
+  "message_id": "briqCtDAb2",
+  "status": "DELIVERED",
+  "client_ref": "order-1001",
+  "to": "+8801711000001",
+  "segments": 1,
+  "price": 35,
+  "error": null,
+  "completed_at": "2026-12-03T10:00:00.000Z"
+}
+```
+
+```bash
+curl -X PUT http://localhost:5000/v1/callback-url \
+  -H "X-API-Key: acme-test-key-0001" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "http://mock-carrier:5002/tenant-webhook"}'
+```
+
+- **Outbox:** the webhook is saved in `webhook_deliveries` in the same transaction as the final status, so it cannot be lost. One per message at most. `{"url": null}` turns webhooks off.
+- **Sending:** the worker's webhook loop has its own `WEBHOOK_CONCURRENCY` slots, apart from the submit slots, so a slow or broken tenant endpoint never slows down sending. Tenants take turns, so one tenant's backlog does not delay another's.
+- **Retries:** a `2xx` within `WEBHOOK_TIMEOUT_MS` is delivered. Anything else is retried with a backoff of 1, 2, 4 … up to 300 s; after `WEBHOOK_MAX_ATTEMPTS` the webhook is `FAILED`.
+- **Demo endpoint:** the mock carrier has `POST /tenant-webhook`, which logs each webhook and answers `503` to about 1 in 5, so the retries show in the worker log.
+
 ## Development
 
 ```bash

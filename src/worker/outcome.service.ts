@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DLR_TO_MESSAGE_STATUS } from '../common/utils/sms/dlr-status.js';
+import { createWebhookOutbox } from '../common/utils/webhook-outbox.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { MessageStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../infra/prisma/prisma.service.js';
@@ -111,6 +112,7 @@ export class OutcomeService {
       },
     });
     await tx.pendingDlr.deleteMany({ where: { carrierId } });
+    await createWebhookOutbox(tx, messageId);
     return status;
   }
 
@@ -180,6 +182,7 @@ export class OutcomeService {
           note: `${reason}; refunded ${message.price}`,
         },
       });
+      await createWebhookOutbox(tx, message.id);
       return true;
     });
     if (changed) this.publish(message, ['FAILED']);
