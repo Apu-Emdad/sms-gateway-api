@@ -8,7 +8,7 @@
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { PrismaClient } from '../libs/infra/generated/prisma/client.js';
 
 /**
  * Local test keys, also listed in the README.

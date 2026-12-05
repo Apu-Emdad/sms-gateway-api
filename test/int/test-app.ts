@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../../src/app.module.js';
-import { configureApp } from '../../src/app.setup.js';
-import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
+import { AppModule } from '../../apps/api/src/app.module.js';
+import { configureApp } from '../../apps/api/src/app.setup.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 
 export const ACME_KEY = 'acme-test-key-0001';
 export const SHOPFAST_KEY = 'shopfast-test-key-0001';

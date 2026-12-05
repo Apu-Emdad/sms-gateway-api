@@ -32,7 +32,7 @@ yarn db:seed
 yarn dev
 ```
 
-`yarn migrate:deploy` (`prisma migrate deploy`) applies the migrations in `prisma/migrations`. After changing `prisma/schema.prisma`, create a migration with `yarn migrate:dev --create-only --name <name>`, review the SQL, then apply it with `yarn migrate:dev`. `yarn dev`, `yarn build` and `yarn test:e2e` generate the Prisma client into `src/generated/prisma` first; run `yarn prisma:generate` to do it on its own.
+`yarn migrate:deploy` (`prisma migrate deploy`) applies the migrations in `prisma/migrations`. After changing `prisma/schema.prisma`, create a migration with `yarn migrate:dev --create-only --name <name>`, review the SQL, then apply it with `yarn migrate:dev`. `yarn dev`, `yarn build` and `yarn test:e2e` generate the Prisma client into `libs/infra/generated/prisma` first; run `yarn prisma:generate` to do it on its own.
 
 Data is kept in named volumes, so it survives `docker compose down`; `docker compose down -v` deletes it.
 
@@ -53,12 +53,12 @@ Host ports are set in `.env` (`POSTGRES_PORT`, `REDIS_PORT`, `CARRIER_PORT`). Th
 
 ## Mock carrier
 
-A second Nest app in `src/mock-carrier/` that plays the mobile operator. It shares the API's code base and Docker image but nothing at runtime: its own entry point (`main.ts`), root module (`CarrierModule`) and settings. Start it in Docker with `docker compose up -d mock-carrier`, or on the host with `yarn carrier:dev`.
+A second Nest app in `apps/mock-carrier/` that plays the mobile operator. It shares the API's code base and Docker image but nothing at runtime: its own entry point (`main.ts`), root module (`CarrierModule`) and settings. Start it in Docker with `docker compose up -d mock-carrier`, or on the host with `yarn carrier:dev`.
 
 - `POST /submit` takes `{ message_id, to, from, text, encoding }` and returns `200 { carrier_id }`, or fails on purpose: `429` above 50 accepted submits per second, about 3% `503`, about 1% `400 INVALID_DESTINATION`, about 1% no response for 5 s (the message is still accepted).
 - A submit with a `message_id` it already accepted returns the same `carrier_id` and sends no new DLR.
 - 0.5 to 10 s after accepting, it sends `POST {CARRIER_GATEWAY_URL}/carrier/dlr` with `{ carrier_id, status, timestamp }`, signed in `X-Signature` (hex HMAC-SHA256 of the body with `DLR_SECRET`). About 10% of DLRs are sent twice and about 5% before the submit response.
-- Every rate and delay has a `CARRIER_*` variable; all are required (except `CARRIER_PORT`) and listed with the task's values in `.env.example`; the rules for each are in `src/mock-carrier/carrier.env.ts`. Each submit and DLR is logged: `docker logs -f sms-gateway-nest-mock-carrier`.
+- Every rate and delay has a `CARRIER_*` variable; all are required (except `CARRIER_PORT`) and listed with the task's values in `.env.example`; the rules for each are in `apps/mock-carrier/src/carrier.env.ts`. Each submit and DLR is logged: `docker logs -f sms-gateway-nest-mock-carrier`.
 - In Docker it sends DLRs to `host.docker.internal:${PORT}`, which reaches the API both when it runs in Docker and when it runs on the host with `yarn dev`.
 
 Try it:
@@ -70,7 +70,7 @@ curl -X POST localhost:5002/submit -H 'Content-Type: application/json' \
 
 ## Worker
 
-A third Nest app in `src/worker/`, with no HTTP server. It submits queued messages to the carrier and saves the result. Start it in Docker with `docker compose up -d worker` (several with `--scale worker=2`), or on the host with `yarn worker:dev`.
+A third Nest app in `apps/worker/`, with no HTTP server. It submits queued messages to the carrier and saves the result. Start it in Docker with `docker compose up -d worker` (several with `--scale worker=2`), or on the host with `yarn worker:dev`.
 
 - **Queue:** the `messages` table. A message is due when it is `ACCEPTED` or `QUEUED`, `next_attempt_at` has passed and no lease (`locked_until`) is on it. A claim takes one with `FOR UPDATE SKIP LOCKED` and sets a lease of `WORKER_LEASE_MS`, so a crashed worker's message is claimed again when the lease runs out.
 - **Fairness:** claims take tenants in turn (round robin), so one tenant's big campaign never blocks another tenant's OTP.
@@ -79,7 +79,7 @@ A third Nest app in `src/worker/`, with no HTTP server. It submits queued messag
 - A retry sends the same `message_id`, so a carrier that already took the message returns the same `carrier_id` instead of sending a second SMS.
 - **Idle:** when the queue is empty, only one slot per worker polls (every `WORKER_POLL_MS`, for retries and expired leases); the others wait. After saving messages, the send API publishes on the Redis channel `queue:new-messages`, which wakes every worker's slots at once. If Redis is down, the poll still finds the messages.
 - **Webhooks:** a separate loop in the same worker sends the `webhook_deliveries` outbox with its own `WEBHOOK_CONCURRENCY` slots, so tenant endpoints never hold up submits. A claim moves `next_attempt_at` forward as its lease.
-- `WORKER_CONCURRENCY` slots run side by side in each worker. Settings are in `.env.example`; the rules for each are in `src/worker/worker.env.ts`. Retries and failures are logged: `docker compose logs -f worker`.
+- `WORKER_CONCURRENCY` slots run side by side in each worker. Settings are in `.env.example`; the rules for each are in `apps/worker/src/worker.env.ts`. Retries and failures are logged: `docker compose logs -f worker`.
 
 ## Connect with DataGrip
 

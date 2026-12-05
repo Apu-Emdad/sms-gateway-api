@@ -3,7 +3,7 @@
 node_modules
 dist
 coverage
-src/generated
+libs/infra/generated
 *.tsbuildinfo
 .yarn/cache
 .yarn/install-state.gz

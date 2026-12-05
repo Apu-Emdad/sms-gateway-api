@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { AppModule } from './../src/app.module.js';
-import { configureApp } from './../src/app.setup.js';
-import { PrismaService } from './../src/infra/prisma/prisma.service.js';
+import { AppModule } from '../apps/api/src/app.module.js';
+import { configureApp } from '../apps/api/src/app.setup.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 
 const sha256 = (value: string) =>
   createHash('sha256').update(value).digest('hex');

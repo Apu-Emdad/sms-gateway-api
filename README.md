@@ -141,20 +141,20 @@ More detail is in [docs/local-setup.md](docs/local-setup.md).
 
 ## Scripts
 
-| Command               | What it does                                           |
-| --------------------- | ------------------------------------------------------ |
-| `yarn dev`            | Start the API in watch mode                            |
-| `yarn carrier:dev`    | Start the mock carrier in watch mode                   |
-| `yarn worker:dev`     | Start the worker in watch mode                         |
-| `yarn build`          | Generate the Prisma client and compile to `dist/`      |
-| `yarn lint`           | Run oxlint                                             |
-| `yarn typecheck`      | Type-check the whole project                           |
-| `yarn test`           | Run unit tests                                         |
-| `yarn test:e2e`       | Run end-to-end tests                                   |
-| `yarn test:int`       | Run integration tests against the test database        |
-| `yarn migrate:dev`    | Create and apply a migration after changing the schema |
-| `yarn migrate:deploy` | Apply pending migrations                               |
-| `yarn db:seed`        | Create the seed data                                   |
+| Command               | What it does                                                          |
+| --------------------- | --------------------------------------------------------------------- |
+| `yarn dev`            | Start the API in watch mode                                           |
+| `yarn carrier:dev`    | Start the mock carrier in watch mode                                  |
+| `yarn worker:dev`     | Start the worker in watch mode                                        |
+| `yarn build`          | Generate the Prisma client and compile the three apps to `dist/apps/` |
+| `yarn lint`           | Run oxlint                                                            |
+| `yarn typecheck`      | Type-check the whole project                                          |
+| `yarn test`           | Run unit tests                                                        |
+| `yarn test:e2e`       | Run end-to-end tests                                                  |
+| `yarn test:int`       | Run integration tests against the test database                       |
+| `yarn migrate:dev`    | Create and apply a migration after changing the schema                |
+| `yarn migrate:deploy` | Apply pending migrations                                              |
+| `yarn db:seed`        | Create the seed data                                                  |
 
 ## Tests
 
@@ -178,23 +178,28 @@ Run the migrate command again after a new migration. CI runs all three kinds, wi
 
 ## Project structure
 
+A Nest monorepo: three apps share two libraries, imported as `@app/common/...` and `@app/infra/...`.
+
 ```
-src/
-  common/       API key guard, decorators, error filter and logger, Result interface
-    utils/sms/  encoding, segment count, E.164 check and price (pure functions)
-  config/       environment validation
-  health/       health check
+apps/
+  api/src/            the HTTP API
+    modules/
+      dlr/            carrier delivery receipts (POST /carrier/dlr)
+      health/         health check (GET /health)
+      messages/       send API (validation, billing, idempotency) and message reads
+      stream/         live status changes (GET /v1/stream, Server-Sent Events)
+      tenants/        balance and counts (GET /v1/balance), callback URL
+    swagger/          Swagger UI tweaks
+  worker/src/         submits queued messages to the carrier and sends webhooks (no HTTP)
+  mock-carrier/src/   mock mobile operator
+libs/
+  common/             API key guard, decorators, error filter and logger, pipes, Result interface
+    config/           environment validation
+    utils/sms/        encoding, segment count, E.164 check and price (pure functions)
   infra/
-    prisma/     Prisma client as a Nest service
-    redis/      Redis client as a Nest service
-  modules/
-    dlr/        carrier delivery receipts (POST /carrier/dlr)
-    messages/   send API (validation, billing, idempotency) and message reads
-    stream/     live status changes (GET /v1/stream, Server-Sent Events)
-    tenants/    the calling tenant's balance and counts (GET /v1/balance)
-  swagger/      Swagger UI tweaks
-  mock-carrier/ mock mobile operator: a second Nest app with its own main.ts
-  worker/       submits queued messages to the carrier: a third Nest app, no HTTP
+    generated/        Prisma client (generated, not committed)
+    prisma/           Prisma client as a Nest service
+    redis/            Redis client, pub/sub channels and the status publisher
 prisma/
   schema.prisma database schema
   migrations/   SQL migrations

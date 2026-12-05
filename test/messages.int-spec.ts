@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import type { PrismaService } from '../src/infra/prisma/prisma.service.js';
+import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import {
   ACME_KEY,
   billingOf,
