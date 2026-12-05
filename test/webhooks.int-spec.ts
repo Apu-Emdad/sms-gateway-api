@@ -6,12 +6,12 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { OutcomeService } from '../src/worker/outcome.service.js';
-import type { ClaimedMessage } from '../src/worker/queue.service.js';
-import { WebhookService } from '../src/worker/webhook.service.js';
-import type { WorkerEnv } from '../src/worker/worker.env.js';
-import { WorkerModule } from '../src/worker/worker.module.js';
+import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { OutcomeService } from '../apps/worker/src/outcome.service.js';
+import type { ClaimedMessage } from '../apps/worker/src/queue.service.js';
+import { WebhookService } from '../apps/worker/src/webhook.service.js';
+import type { WorkerEnv } from '../apps/worker/src/worker.env.js';
+import { WorkerModule } from '../apps/worker/src/worker.module.js';
 import {
   ACME_KEY,
   createTestApp,

@@ -18,6 +18,13 @@
     "skipLibCheck": true,
     "strict": true,
     "strictPropertyInitialization": false,
-    "types": ["vitest/globals", "node"]
-  }
+    "types": ["vitest/globals", "node"],
+    "paths": {
+      "@app/common": ["./libs/common"],
+      "@app/common/*": ["./libs/common/*"],
+      "@app/infra": ["./libs/infra"],
+      "@app/infra/*": ["./libs/infra/*"]
+    }
+  },
+  "exclude": ["node_modules", "dist"]
 }

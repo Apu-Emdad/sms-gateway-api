@@ -2,10 +2,10 @@ import { createHmac } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import type { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { StatusPublisher } from '../src/infra/redis/status-publisher.service.js';
-import { OutcomeService } from '../src/worker/outcome.service.js';
-import type { ClaimedMessage } from '../src/worker/queue.service.js';
+import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { StatusPublisher } from '@app/infra/redis/status-publisher.service.js';
+import { OutcomeService } from '../apps/worker/src/outcome.service.js';
+import type { ClaimedMessage } from '../apps/worker/src/queue.service.js';
 import { createTestApp, resetDatabase, seedMessage } from './int/test-app.js';
 
 const sign = (body: string) =>

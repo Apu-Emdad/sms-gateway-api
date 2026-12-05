@@ -1,16 +1,16 @@
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { RedisService } from '../src/infra/redis/redis.service.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { RedisService } from '@app/infra/redis/redis.service.js';
 import {
   CarrierClient,
   type SubmitOutcome,
-} from '../src/worker/carrier.client.js';
-import { QueueService } from '../src/worker/queue.service.js';
-import { RateLimiterService } from '../src/worker/rate-limiter.service.js';
-import type { WorkerEnv } from '../src/worker/worker.env.js';
-import { WorkerModule } from '../src/worker/worker.module.js';
-import { WorkerService } from '../src/worker/worker.service.js';
+} from '../apps/worker/src/carrier.client.js';
+import { QueueService } from '../apps/worker/src/queue.service.js';
+import { RateLimiterService } from '../apps/worker/src/rate-limiter.service.js';
+import type { WorkerEnv } from '../apps/worker/src/worker.env.js';
+import { WorkerModule } from '../apps/worker/src/worker.module.js';
+import { WorkerService } from '../apps/worker/src/worker.service.js';
 import { billingOf, resetDatabase, seedMessage } from './int/test-app.js';
 
 // Stands in for the carrier: each test sets the next outcome

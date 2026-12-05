@@ -82,13 +82,13 @@ services:
       timeout: 5s
       retries: 10
 
-  # Stands in for the mobile operator: a second Nest app (src/mock-carrier) in the same image
+  # Stands in for the mobile operator: a second Nest app (apps/mock-carrier) in the same image
   mock-carrier:
     build:
       context: .
       target: runtime
     image: sms-gateway-nest-mock-carrier
-    command: ['node', 'dist/mock-carrier/main.js']
+    command: ['node', 'dist/apps/mock-carrier/src/main.js']
     container_name: sms-gateway-nest-mock-carrier
     restart: unless-stopped
     env_file: .env
@@ -112,14 +112,14 @@ services:
       timeout: 5s
       retries: 10
 
-  # Submits queued messages to the carrier: a third Nest app (src/worker) in the same image.
+  # Submits queued messages to the carrier: a third Nest app (apps/worker) in the same image.
   # No container_name, so several can run: docker compose up --scale worker=2
   worker:
     build:
       context: .
       target: runtime
     image: sms-gateway-nest-worker
-    command: ['node', 'dist/worker/main.js']
+    command: ['node', 'dist/apps/worker/src/main.js']
     restart: unless-stopped
     env_file: .env
     environment:

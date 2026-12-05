@@ -149,4 +149,4 @@ vite.config.ts.timestamp-*
 .turbo
 
 # Prisma generated client
-src/generated/
+libs/infra/generated/
