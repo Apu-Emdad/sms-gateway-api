@@ -8,14 +8,14 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/check-node.mjs && prisma generate && nest build",
-    "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\" \"test/**/*.ts\"",
+    "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\" \"test/**/*.ts\" \"load-test/**/*.ts\"",
     "start": "node scripts/check-node.mjs && nest start api",
     "dev": "node scripts/check-node.mjs && prisma generate && nest start api --watch",
     "carrier:dev": "nest start mock-carrier --watch",
     "worker:dev": "nest start worker --watch",
     "start:debug": "node scripts/check-node.mjs && nest start api --debug --watch",
     "start:prod": "node scripts/check-node.mjs && node dist/apps/api/src/main",
-    "lint": "oxlint --type-aware apps/ libs/ test/",
+    "lint": "oxlint --type-aware apps/ libs/ test/ load-test/",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/check-node.mjs && vitest run",
     "test:watch": "node scripts/check-node.mjs && vitest",
@@ -27,7 +27,8 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "docker:deps": "docker compose up postgres redis migrate"
+    "docker:deps": "docker compose up postgres redis migrate",
+    "load-test": "tsx load-test/run.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
