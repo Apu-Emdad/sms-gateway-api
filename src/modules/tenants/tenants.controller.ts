@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { CurrentTenant } from '../../common/decorators/current-tenant.decorator.js';
 import type { Tenant } from '../../generated/prisma/client.js';
 import { SWAGGER_API_KEY } from '../../swagger/swagger-ui.js';
-import { SetCallbackUrlDto } from './dto/set-callback-url.dto.js';
+import { SetCallbackUrlDto } from './tenants.dto.js';
 import { TenantsService } from './tenants.service.js';
 
 @ApiTags('Tenants')

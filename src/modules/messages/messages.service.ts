@@ -8,14 +8,18 @@ import {
 } from '@nestjs/common';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import { quote, type Quote } from '../../common/utils/sms/price.js';
+import { countSegments } from '../../common/utils/sms/segments.js';
 import type { Prisma, Tenant } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { NEW_MESSAGES_CHANNEL } from '../../infra/redis/channels.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 import { StatusPublisher } from '../../infra/redis/status-publisher.service.js';
-import type { ListMessagesDto } from './dto/list-messages.dto.js';
-import type { SendBatchDto } from './dto/send-batch.dto.js';
-import type { SendMessageDto } from './dto/send-message.dto.js';
+import type {
+  ListMessagesDto,
+  QuoteMessageDto,
+  SendBatchDto,
+  SendMessageDto,
+} from './messages.dto.js';
 import { IdempotencyService } from './idempotency.service.js';
 
 type Route = 'single' | 'batch';
@@ -299,12 +303,29 @@ export class MessagesService {
   }
 
   /**
+   * What a message would cost, without sending or saving anything.
+   * Same rules as sending; the dashboard calls it while the text is typed.
+   */
+  async getQuote(dto: QuoteMessageDto): Promise<Result> {
+    const [messageQuote] = await this.getQuotes('single', [dto]);
+    return {
+      status: HttpStatus.OK,
+      message: 'Quote ready',
+      data: {
+        ...messageQuote,
+        // GSM-7 characters (extension characters count 2) or UTF-16 units for UCS-2
+        units: countSegments(dto.text).units,
+      },
+    };
+  }
+
+  /**
    * Encoding, segments and price of every message. Rejects the whole request when any
    * destination has no price, naming each one, like a validation error.
    */
   private async getQuotes(
     route: Route,
-    items: SendMessageDto[],
+    items: QuoteMessageDto[],
   ): Promise<Quote[]> {
     const prices = await this.prisma.price.findMany({
       select: { prefix: true, pricePerSegment: true },

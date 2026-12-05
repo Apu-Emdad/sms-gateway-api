@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpStatus, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { CarrierService } from './carrier.service.js';
-import { SubmitDto } from './dto/submit.dto.js';
+import { SubmitDto } from './carrier.dto.js';
 
 /**
  * Mock carrier endpoints

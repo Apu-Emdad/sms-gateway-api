@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsISO8601, IsNotEmpty, IsString } from 'class-validator';
-import { DLR_TO_MESSAGE_STATUS } from '../../../common/utils/sms/dlr-status.js';
+import { DLR_TO_MESSAGE_STATUS } from '../../common/utils/sms/dlr-status.js';
 
 export const DLR_STATUSES = Object.keys(DLR_TO_MESSAGE_STATUS) as Array<
   keyof typeof DLR_TO_MESSAGE_STATUS

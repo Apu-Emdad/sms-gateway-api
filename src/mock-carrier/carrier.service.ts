@@ -4,7 +4,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CarrierEnv } from './carrier.env.js';
 import { DlrService } from './dlr.service.js';
-import type { SubmitDto } from './dto/submit.dto.js';
+import type { SubmitDto } from './carrier.dto.js';
 import { randomBetween } from './random.js';
 
 /**
