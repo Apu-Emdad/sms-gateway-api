@@ -6,6 +6,7 @@ import { CarrierClient } from './carrier.client.js';
 import { OutcomeService } from './outcome.service.js';
 import { QueueService } from './queue.service.js';
 import { RateLimiterService } from './rate-limiter.service.js';
+import { WebhookService } from './webhook.service.js';
 import { validateWorkerEnv } from './worker.env.js';
 import { WorkerService } from './worker.service.js';
 
@@ -26,6 +27,7 @@ import { WorkerService } from './worker.service.js';
     CarrierClient,
     OutcomeService,
     WorkerService,
+    WebhookService,
   ],
 })
 export class WorkerModule {}

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import { DLR_TO_MESSAGE_STATUS } from '../../common/utils/sms/dlr-status.js';
+import { createWebhookOutbox } from '../../common/utils/webhook-outbox.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { StatusPublisher } from '../../infra/redis/status-publisher.service.js';
 import type { DlrDto } from './dto/dlr.dto.js';
@@ -48,6 +49,7 @@ export class DlrService {
         await tx.messageEvent.create({
           data: { messageId: message.id, status, note: `DLR ${dto.status}` },
         });
+        await createWebhookOutbox(tx, message.id);
         return { kind: 'applied' as const, message };
       }
 

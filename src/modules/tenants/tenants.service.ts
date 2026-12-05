@@ -3,6 +3,7 @@ import type { Tenant } from '../../generated/prisma/client.js';
 import { MessageStatus } from '../../generated/prisma/enums.js';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import type { SetCallbackUrlDto } from './dto/set-callback-url.dto.js';
 
 @Injectable()
 export class TenantsService {
@@ -34,6 +35,28 @@ export class TenantsService {
         openingBalance: tenant.openingBalance,
         counts,
       },
+    };
+  }
+
+  /**
+   * Where final statuses are POSTed. Only messages that reach a final status after
+   * the change use the new URL; webhooks already queued keep theirs.
+   */
+  async setCallbackUrl(
+    tenant: Tenant,
+    dto: SetCallbackUrlDto,
+  ): Promise<Result> {
+    const updated = await this.prisma.tenant.update({
+      where: { id: tenant.id },
+      data: { callbackUrl: dto.url },
+      select: { callbackUrl: true },
+    });
+    return {
+      status: HttpStatus.OK,
+      message: updated.callbackUrl
+        ? 'Callback URL saved'
+        : 'Callback URL removed',
+      data: { callbackUrl: updated.callbackUrl },
     };
   }
 }

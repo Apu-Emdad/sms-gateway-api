@@ -36,6 +36,23 @@ export class WorkerEnv extends Env {
   @IsInt()
   @Min(0)
   WORKER_POLL_MS: number;
+
+  // Webhook loop: its own slots, so tenant endpoints never slow down sending
+  @IsInt()
+  @IsPositive()
+  WEBHOOK_CONCURRENCY: number;
+
+  @IsInt()
+  @IsPositive()
+  WEBHOOK_TIMEOUT_MS: number;
+
+  @IsInt()
+  @IsPositive()
+  WEBHOOK_MAX_ATTEMPTS: number;
+
+  @IsInt()
+  @Min(0)
+  WEBHOOK_POLL_MS: number;
 }
 
 // Used by ConfigModule: throws on startup when a variable is missing or invalid.
