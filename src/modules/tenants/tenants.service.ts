@@ -3,7 +3,7 @@ import type { Tenant } from '../../generated/prisma/client.js';
 import { MessageStatus } from '../../generated/prisma/enums.js';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import type { SetCallbackUrlDto } from './dto/set-callback-url.dto.js';
+import type { SetCallbackUrlDto } from './tenants.dto.js';
 
 @Injectable()
 export class TenantsService {

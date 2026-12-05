@@ -159,4 +159,37 @@ describe('Send API (integration)', () => {
     ]);
     expect(await prisma.message.count()).toBe(0);
   });
+
+  it('quotes a message without sending or charging', async () => {
+    const quoteOf = (body: object) =>
+      request(app.getHttpServer())
+        .post('/v1/messages/quote')
+        .set('X-API-Key', ACME_KEY)
+        .send(body);
+
+    const gsm = await quoteOf({ to: OTP.to, text: 'a'.repeat(161) });
+    expect(gsm.status).toBe(200);
+    expect(gsm.body.data).toEqual({
+      encoding: 'GSM7',
+      units: 161,
+      segments: 2,
+      pricePerSegment: 35,
+      price: 70,
+    });
+
+    const ucs2 = await quoteOf({ to: '+971501234567', text: 'مرحبا' });
+    expect(ucs2.body.data).toMatchObject({
+      encoding: 'UCS2',
+      segments: 1,
+      price: 120,
+    });
+
+    expect((await quoteOf({ to: '+12025550123', text: 'hi' })).status).toBe(
+      400,
+    );
+
+    const billing = await billingOf(prisma, 'Acme Bank');
+    expect(billing.balance).toBe(billing.openingBalance);
+    expect(await prisma.message.count()).toBe(0);
+  });
 });

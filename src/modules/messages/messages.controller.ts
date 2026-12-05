@@ -17,9 +17,12 @@ import {
 } from '../../common/utils/idempotency-key.js';
 import type { Tenant } from '../../generated/prisma/client.js';
 import { SWAGGER_API_KEY } from '../../swagger/swagger-ui.js';
-import { ListMessagesDto } from './dto/list-messages.dto.js';
-import { SendBatchDto } from './dto/send-batch.dto.js';
-import { SendMessageDto } from './dto/send-message.dto.js';
+import {
+  ListMessagesDto,
+  QuoteMessageDto,
+  SendBatchDto,
+  SendMessageDto,
+} from './messages.dto.js';
 import { MessagesService } from './messages.service.js';
 
 const ApiIdempotencyKey = () =>
@@ -69,6 +72,15 @@ export class MessagesController {
       dto,
       checkIdempotencyKey(idempotencyKey),
     );
+    res.status(result.status).json(result);
+  }
+
+  @Post('quote')
+  @ApiOperation({
+    summary: 'Encoding, segments and price of a message; sends nothing',
+  })
+  async getQuote(@Body() dto: QuoteMessageDto, @Res() res: Response) {
+    const result = await this.messagesService.getQuote(dto);
     res.status(result.status).json(result);
   }
 
