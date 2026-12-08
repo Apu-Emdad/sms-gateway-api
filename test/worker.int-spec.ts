@@ -4,7 +4,7 @@ import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { RedisService } from '@app/infra/redis/redis.service.js';
 import {
   CarrierClient,
-  type SubmitOutcome,
+  type CarrierOutput,
 } from '../apps/worker/src/carrier.client.js';
 import { QueueService } from '../apps/worker/src/queue.service.js';
 import { RateLimiterService } from '../apps/worker/src/rate-limiter.service.js';
@@ -15,7 +15,7 @@ import { billingOf, resetDatabase, seedMessage } from './int/test-app.js';
 
 // Stands in for the carrier: each test sets the next outcome
 const carrier = {
-  next: { kind: 'accepted', carrierId: 'c-1' } as SubmitOutcome,
+  next: { kind: 'accepted', carrierId: 'c-1' } as CarrierOutput,
   submit: () => Promise.resolve(carrier.next),
 };
 

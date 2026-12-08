@@ -97,6 +97,7 @@ export class WebhookService
 
     const leaseMs =
       this.config.get('WEBHOOK_TIMEOUT_MS', { infer: true }) + 10_000;
+
     for (const { tenantId } of tenants) {
       const rows = await this.prisma.$queryRaw<ClaimedWebhook[]>`
         UPDATE webhook_deliveries w
@@ -118,6 +119,7 @@ export class WebhookService
         return rows[0];
       }
     }
+
     return null;
   }
 

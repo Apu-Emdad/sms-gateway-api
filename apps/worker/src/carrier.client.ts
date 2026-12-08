@@ -10,7 +10,7 @@ import type { WorkerEnv } from './worker.env.js';
  * - retry: try again later (429, 503 or another 5xx, timeout, network error)
  * - rejected: never retry (400 or another 4xx)
  */
-export type SubmitOutcome =
+export type CarrierOutput =
   | { kind: 'accepted'; carrierId: string }
   | { kind: 'retry'; reason: string }
   | { kind: 'rejected'; reason: string };
@@ -25,13 +25,14 @@ export class CarrierClient {
    * carrier may already have the message; sending the same message_id again gets the
    * same carrier_id back instead of a second SMS.
    */
-  async submit(message: ClaimedMessage): Promise<SubmitOutcome> {
+  async submit(message: ClaimedMessage): Promise<CarrierOutput> {
     const url = `${this.config.get('CARRIER_URL', { infer: true })}/submit`;
     const timeoutMs = this.config.get('WORKER_SUBMIT_TIMEOUT_MS', {
       infer: true,
     });
 
     let res: AxiosResponse<unknown>;
+
     try {
       res = await axios.post(
         url,
@@ -62,12 +63,15 @@ export class CarrierClient {
     const body = (
       typeof res.data === 'object' && res.data !== null ? res.data : {}
     ) as { carrier_id?: unknown; error?: unknown };
+
     const ok = res.status >= 200 && res.status < 300;
+
     if (ok && typeof body.carrier_id === 'string') {
       return { kind: 'accepted', carrierId: body.carrier_id };
     }
 
     const reason = `HTTP ${res.status}${typeof body.error === 'string' ? ` ${body.error}` : ''}`;
+
     if (res.status === 429 || res.status >= 500)
       return { kind: 'retry', reason };
     return { kind: 'rejected', reason };
