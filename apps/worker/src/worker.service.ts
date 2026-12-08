@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Redis } from 'ioredis';
-import { NEW_MESSAGES_CHANNEL } from '@app/infra/redis/channels.js';
+import { WORKER_WAKE_CHANNEL } from '@app/infra/redis/channels.js';
 import { RedisService } from '@app/infra/redis/redis.service.js';
 import { CarrierClient } from './carrier.client.js';
 import { OutcomeService } from './outcome.service.js';
@@ -79,8 +79,10 @@ export class WorkerService
     if (!message) return false;
 
     await this.rateLimiter.waitForSlot();
-    const outcome = await this.carrier.submit(message);
-    await this.outcomes.apply(message, outcome);
+    const output = await this.carrier.submit(message);
+
+    await this.outcomes.apply(message, output);
+
     return true;
   }
 
@@ -93,7 +95,7 @@ export class WorkerService
     try {
       this.subscriber = this.redis.duplicate();
       this.subscriber.on('message', () => this.wakeAll());
-      await this.subscriber.subscribe(NEW_MESSAGES_CHANNEL);
+      await this.subscriber.subscribe(WORKER_WAKE_CHANNEL);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.warn(`No wake-ups from Redis, polling only: ${reason}`);
@@ -103,13 +105,6 @@ export class WorkerService
   private wakeAll() {
     this.wakeUp.abort();
     this.wakeUp = new AbortController();
-  }
-
-  // Sleeps until the time is up or a wake-up comes, whichever is first
-  private async waitForWork(ms: number) {
-    await sleep(ms, undefined, { signal: this.wakeUp.signal }).catch(
-      () => undefined,
-    );
   }
 
   private async runSlot(isPoller: boolean): Promise<void> {
@@ -122,10 +117,13 @@ export class WorkerService
           // The first find after waiting: the queue has work, so wake the rest
           if (waited) this.wakeAll();
           waited = false;
-          continue;
+        } else {
+          waited = true;
+          // Sleeps until the time is up or a wake-up comes; a wake-up aborts the sleep
+          await sleep(isPoller ? pollMs : IDLE_SLOT_WAIT_MS, undefined, {
+            signal: this.wakeUp.signal,
+          }).catch(() => undefined);
         }
-        waited = true;
-        await this.waitForWork(isPoller ? pollMs : IDLE_SLOT_WAIT_MS);
       } catch (error) {
         // The lease runs out and the message is claimed again; keep the slot alive
         this.logger.error(

@@ -77,7 +77,7 @@ A third Nest app in `apps/worker/`, with no HTTP server. It submits queued messa
 - **Rate limit:** every submit reserves the next free time in Redis, one every `1000 / WORKER_RATE_LIMIT_PER_SECOND` ms, shared by all workers.
 - **Outcome:** `200` → `SUBMITTED` (and an early DLR is applied); `429`, `503`, a timeout or a network error → `QUEUED` with a backoff of 1, 2, 4 … 30 s; `400` or no retries left (`WORKER_MAX_ATTEMPTS`) → `FAILED` and refunded once.
 - A retry sends the same `message_id`, so a carrier that already took the message returns the same `carrier_id` instead of sending a second SMS.
-- **Idle:** when the queue is empty, only one slot per worker polls (every `WORKER_POLL_MS`, for retries and expired leases); the others wait. After saving messages, the send API publishes on the Redis channel `queue:new-messages`, which wakes every worker's slots at once. If Redis is down, the poll still finds the messages.
+- **Idle:** when the queue is empty, only one slot per worker polls (every `WORKER_POLL_MS`, for retries and expired leases); the others wait. After saving messages, the send API publishes on the Redis channel `worker:wake`, which wakes every worker's slots at once. If Redis is down, the poll still finds the messages.
 - **Webhooks:** a separate loop in the same worker sends the `webhook_deliveries` outbox with its own `WEBHOOK_CONCURRENCY` slots, so tenant endpoints never hold up submits. A claim moves `next_attempt_at` forward as its lease.
 - `WORKER_CONCURRENCY` slots run side by side in each worker. Settings are in `.env.example`; the rules for each are in `apps/worker/src/worker.env.ts`. Retries and failures are logged: `docker compose logs -f worker`.
 

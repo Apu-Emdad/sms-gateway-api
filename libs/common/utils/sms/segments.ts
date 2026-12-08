@@ -28,8 +28,9 @@ export function countSegments(text: string): SegmentCount {
   const encoding = detectEncoding(text);
   const size = SEGMENT_SIZE[encoding];
 
-  const costs = Array.from(text, (char) => unitsOf(char, encoding));
-  const units = costs.reduce((sum, cost) => sum + cost, 0);
+  const unitsPerChar = Array.from(text, (char) => unitsOf(char, encoding));
+
+  const units = unitsPerChar.reduce((sum, cost) => sum + cost, 0);
 
   if (units <= size.single) {
     return { encoding, units, segments: units === 0 ? 0 : 1 };
@@ -37,7 +38,7 @@ export function countSegments(text: string): SegmentCount {
 
   let segments = 1;
   let used = 0;
-  for (const cost of costs) {
+  for (const cost of unitsPerChar) {
     if (used + cost > size.multi) {
       segments++;
       used = 0;

@@ -49,6 +49,7 @@ export class DlrService {
         await tx.messageEvent.create({
           data: { messageId: message.id, status, note: `DLR ${dto.status}` },
         });
+
         await createWebhookOutbox(tx, message.id);
         return { kind: 'applied' as const, message };
       }

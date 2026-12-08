@@ -6,7 +6,7 @@ import type { Prisma } from '@app/infra/generated/prisma/client.js';
 import type { MessageStatus } from '@app/infra/generated/prisma/enums.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { StatusPublisher } from '@app/infra/redis/status-publisher.service.js';
-import type { SubmitOutcome } from './carrier.client.js';
+import type { CarrierOutput } from './carrier.client.js';
 import type { ClaimedMessage } from './queue.service.js';
 import type { WorkerEnv } from './worker.env.js';
 
@@ -29,23 +29,29 @@ export class OutcomeService {
     private readonly statusPublisher: StatusPublisher,
   ) {}
 
-  async apply(message: ClaimedMessage, outcome: SubmitOutcome): Promise<void> {
-    if (outcome.kind === 'accepted') {
-      return this.markSubmitted(message, outcome.carrierId);
-    }
+  async apply(message: ClaimedMessage, output: CarrierOutput): Promise<void> {
+    switch (output.kind) {
+      case 'accepted':
+        return this.markSubmitted(message, output.carrierId);
 
-    if (outcome.kind === 'rejected') return this.fail(message, outcome.reason);
+      case 'rejected':
+        return this.fail(message, output.reason);
 
-    const maxAttempts = this.config.get('WORKER_MAX_ATTEMPTS', {
-      infer: true,
-    });
-    if (message.attempts >= maxAttempts) {
-      return this.fail(
-        message,
-        `${outcome.reason}; no retries left after ${message.attempts} attempts`,
-      );
+      case 'retry': {
+        const maxAttempts = this.config.get('WORKER_MAX_ATTEMPTS', {
+          infer: true,
+        });
+
+        if (message.attempts >= maxAttempts) {
+          return this.fail(
+            message,
+            `${output.reason}; no retries left after ${message.attempts} attempts`,
+          );
+        }
+
+        return this.scheduleRetry(message, output.reason);
+      }
     }
-    return this.scheduleRetry(message, outcome.reason);
   }
 
   /**
@@ -79,6 +85,7 @@ export class OutcomeService {
       });
 
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${carrierId}))`;
+
       const dlrStatus = await this.applyPendingDlr(tx, message.id, carrierId);
       return dlrStatus
         ? (['SUBMITTED', dlrStatus] as const)
@@ -104,6 +111,7 @@ export class OutcomeService {
       where: { id: messageId },
       data: { status, completedAt: pending.carrierTimestamp },
     });
+
     await tx.messageEvent.create({
       data: {
         messageId,
@@ -111,8 +119,11 @@ export class OutcomeService {
         note: `DLR ${pending.status}, arrived before the submit response`,
       },
     });
+
     await tx.pendingDlr.deleteMany({ where: { carrierId } });
+
     await createWebhookOutbox(tx, messageId);
+
     return status;
   }
 

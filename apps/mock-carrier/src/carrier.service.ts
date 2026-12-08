@@ -36,11 +36,11 @@ export class CarrierService {
   ) {}
 
   async submit(dto: SubmitDto): Promise<SubmitReply> {
-    const id = dto.message_id;
+    const messageId = dto.message_id;
 
     // 1. over 50 submits in the last second: 429 right away
     if (this.overRateLimit()) {
-      this.logger.log(`SUBMIT ${id} -> 429`);
+      this.logger.log(`SUBMIT ${messageId} -> 429`);
       return { status: HttpStatus.TOO_MANY_REQUESTS };
     }
 
@@ -53,9 +53,9 @@ export class CarrierService {
     );
 
     // 3. a retry of a message it already took: same carrier_id, nothing is sent again
-    const known = this.accepted.get(id);
+    const known = this.accepted.get(messageId);
     if (known) {
-      this.logger.log(`SUBMIT ${id} -> 200 ${known} (already accepted)`);
+      this.logger.log(`SUBMIT ${messageId} -> 200 ${known} (already accepted)`);
       return { status: HttpStatus.OK, body: { carrier_id: known } };
     }
 
@@ -67,11 +67,11 @@ export class CarrierService {
     const roll = Math.random();
 
     if (roll < unavailable) {
-      this.logger.log(`SUBMIT ${id} -> 503`);
+      this.logger.log(`SUBMIT ${messageId} -> 503`);
       return { status: HttpStatus.SERVICE_UNAVAILABLE };
     }
     if (roll < unavailable + invalid) {
-      this.logger.log(`SUBMIT ${id} -> 400 INVALID_DESTINATION`);
+      this.logger.log(`SUBMIT ${messageId} -> 400 INVALID_DESTINATION`);
       return {
         status: HttpStatus.BAD_REQUEST,
         body: { error: 'INVALID_DESTINATION' },
@@ -80,11 +80,13 @@ export class CarrierService {
 
     // 5. accepted: a new carrier_id, remembered for retries
     const carrierId = `c-${randomBytes(8).toString('hex')}`;
-    this.accepted.set(id, carrierId);
+    this.accepted.set(messageId, carrierId);
 
     // 6. timeout: accepted and delivered, but the caller never gets a response
     if (roll < unavailable + invalid + timeout) {
-      this.logger.log(`SUBMIT ${id} -> timeout (accepted as ${carrierId})`);
+      this.logger.log(
+        `SUBMIT ${messageId} -> timeout (accepted as ${carrierId})`,
+      );
       this.dlrService.schedule(carrierId);
       await sleep(this.config.get('CARRIER_TIMEOUT_MS', { infer: true }));
       return { noReply: true };
@@ -94,13 +96,13 @@ export class CarrierService {
     if (
       Math.random() < this.config.get('CARRIER_DLR_EARLY_RATE', { infer: true })
     ) {
-      this.logger.log(`SUBMIT ${id} -> early DLR first (${carrierId})`);
+      this.logger.log(`SUBMIT ${messageId} -> early DLR first (${carrierId})`);
       await this.dlrService.send(carrierId);
     } else {
       this.dlrService.schedule(carrierId);
     }
 
-    this.logger.log(`SUBMIT ${id} -> 200 ${carrierId}`);
+    this.logger.log(`SUBMIT ${messageId} -> 200 ${carrierId}`);
     return { status: HttpStatus.OK, body: { carrier_id: carrierId } };
   }
 

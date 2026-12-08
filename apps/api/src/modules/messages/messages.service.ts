@@ -11,7 +11,7 @@ import { quote, type Quote } from '@app/common/utils/sms/price.js';
 import { countSegments } from '@app/common/utils/sms/segments.js';
 import type { Prisma, Tenant } from '@app/infra/generated/prisma/client.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
-import { NEW_MESSAGES_CHANNEL } from '@app/infra/redis/channels.js';
+import { WORKER_WAKE_CHANNEL } from '@app/infra/redis/channels.js';
 import { RedisService } from '@app/infra/redis/redis.service.js';
 import { StatusPublisher } from '@app/infra/redis/status-publisher.service.js';
 import type {
@@ -22,7 +22,7 @@ import type {
 } from './messages.dto.js';
 import { IdempotencyService } from './idempotency.service.js';
 
-type Route = 'single' | 'batch';
+type Mode = 'single' | 'batch';
 
 // What the read APIs show of a message: the uid, never the internal id
 const MESSAGE_FIELDS = {
@@ -95,27 +95,28 @@ export class MessagesService {
 
   private async accept(
     tenant: Tenant,
-    route: Route,
-    items: SendMessageDto[],
+    mode: Mode,
+    messages: SendMessageDto[],
     idempotencyKey?: string,
   ): Promise<Result> {
-    const quotes = await this.getQuotes(route, items);
+    const quotes = await this.getQuotes(mode, messages);
     const total = quotes.reduce((sum, item) => sum + item.price, 0);
 
     let created = false;
     let createdUids: string[] = [];
+
     const response = await this.prisma.$transaction(async (tx) => {
       // 1. idempotency-Key: a repeat gets the saved response and creates nothing
-      let keyId: bigint | undefined;
+      let idempotencyKeyId: bigint | undefined;
       if (idempotencyKey) {
         const claim = await this.idempotency.claim(
           tx,
           tenant.id,
           idempotencyKey,
-          { route, items },
+          { mode, messages },
         );
         if (claim.kind === 'replay') return claim.result;
-        keyId = claim.keyId;
+        idempotencyKeyId = claim.keyId;
       }
 
       // 2. charge: one conditional update.
@@ -132,8 +133,8 @@ export class MessagesService {
       }
 
       // 3. messages, ready for the worker
-      const messages = await tx.message.createManyAndReturn({
-        data: items.map((item, index) => ({
+      const savedMessages = await tx.message.createManyAndReturn({
+        data: messages.map((item, index) => ({
           tenantId: tenant.id,
           toNumber: item.to,
           sender: item.from,
@@ -156,23 +157,23 @@ export class MessagesService {
 
       // 4. udpate ledger CHARGE
       await tx.ledgerEntry.createMany({
-        data: messages.map((message) => ({
+        data: savedMessages.map((message) => ({
           tenantId: tenant.id,
           messageId: message.id,
-          type: 'CHARGE' as const,
+          type: 'CHARGE',
           amount: message.price,
         })),
       });
 
       // 5. ACCEPTED event per message
       await tx.messageEvent.createMany({
-        data: messages.map((message) => ({
+        data: savedMessages.map((message) => ({
           messageId: message.id,
-          status: 'ACCEPTED' as const,
+          status: 'ACCEPTED',
         })),
       });
 
-      const accepted: AcceptedMessage[] = messages.map((message) => ({
+      const accepted: AcceptedMessage[] = savedMessages.map((message) => ({
         uid: message.uid,
         status: message.status,
         encoding: message.encoding,
@@ -180,8 +181,9 @@ export class MessagesService {
         price: message.price,
         clientRef: message.clientRef,
       }));
+
       const result: Result =
-        route === 'single'
+        mode === 'single'
           ? {
               status: HttpStatus.ACCEPTED,
               message: 'Message accepted',
@@ -197,22 +199,24 @@ export class MessagesService {
               },
             };
 
-      // 5. Saved with the messages, for a repeat of this request
-      if (keyId !== undefined) {
-        await this.idempotency.saveResponse(tx, keyId, result);
+      // 6. Saved with the messages, for a repeat of this request
+      if (idempotencyKeyId !== undefined) {
+        await this.idempotency.saveResponse(tx, idempotencyKeyId, result);
       }
+
       created = true;
-      createdUids = messages.map((message) => message.uid);
+      createdUids = savedMessages.map((message) => message.uid);
+
       return result;
     });
 
-    //6. Wakes idle workers, after the commit so they can already see the new messages.
+    //7. Wakes idle workers, after the commit so they can already see the new messages.
     if (created) {
-      this.redis.publish(NEW_MESSAGES_CHANNEL, '1').catch((error: unknown) => {
+      this.redis.publish(WORKER_WAKE_CHANNEL, '1').catch((error: unknown) => {
         const reason = error instanceof Error ? error.message : String(error);
         this.logger.warn(`Could not wake the workers: ${reason}`);
       });
-      // 7. Live stream: the new messages appear as ACCEPTED
+      // 8. Live stream: the new messages appear as ACCEPTED
       this.statusPublisher.publish(
         createdUids.map((uid) => ({
           tenantId: tenant.id,
@@ -324,8 +328,8 @@ export class MessagesService {
    * destination has no price, naming each one, like a validation error.
    */
   private async getQuotes(
-    route: Route,
-    items: QuoteMessageDto[],
+    mode: Mode,
+    messages: QuoteMessageDto[],
   ): Promise<Quote[]> {
     const prices = await this.prisma.price.findMany({
       select: { prefix: true, pricePerSegment: true },
@@ -334,11 +338,11 @@ export class MessagesService {
     const quotes: Quote[] = [];
     const errors: string[] = [];
 
-    items.forEach((item, index) => {
+    messages.forEach((item, index) => {
       const itemQuote = quote(item.to, item.text, prices);
       if (itemQuote) quotes.push(itemQuote);
       else {
-        const field = route === 'single' ? 'to' : `messages.${index}.to`;
+        const field = mode === 'single' ? 'to' : `messages.${index}.to`;
         errors.push(`${field}: no price for destination ${item.to}`);
       }
     });
