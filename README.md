@@ -69,6 +69,23 @@ curl -X POST http://localhost:5000/v1/messages \
 - **Billing:** the price is charged when the message is accepted, in the same transaction that saves it. A conditional update (`balance >= price`) means the balance never goes below zero, even with many sends at once. Too little balance returns `402`.
 - **Idempotency:** with an `Idempotency-Key`, the same key and body return the first response and create nothing new; the same key with another body returns `422`. A failed request saves nothing, so the key can be retried.
 
+## How a message is sent
+
+A separate worker process (`apps/worker`) takes messages from the `messages` table and submits them to the carrier.
+
+- **Claim:** each of the `WORKER_CONCURRENCY` slots claims the oldest due message with `FOR UPDATE SKIP LOCKED`, so slots and workers never take the same row. A claim sets a lease (`locked_until`, `WORKER_LEASE_MS`); if a worker crashes, the message is claimed again when the lease runs out.
+- **Tenants take turns:** each claim starts with the tenant after the one served last, so one tenant's large batch never blocks another tenant's OTP.
+- **Rate limit:** submits are spaced evenly (one every 20 ms at `WORKER_RATE_LIMIT_PER_SECOND=50`) by a Lua script on one Redis key, shared by every worker.
+- **Outcome:**
+  - `200` with a `carrier_id`: `SUBMITTED`, then a DLR finishes it.
+  - `429`, `5xx`, a timeout or a network error: `QUEUED` again after a backoff of 1, 2, 4 … up to 30 s; after `WORKER_MAX_ATTEMPTS` it is `FAILED`.
+  - Any other `4xx`: `FAILED` at once.
+  - `FAILED` refunds the price in the same transaction.
+- **Same id on every attempt:** the submit uses the message `uid` as `message_id`, so a retry after a timeout gets the same `carrier_id` back instead of a second SMS.
+- **Wake-ups:** the send API publishes on Redis when it accepts messages, so idle slots start at once. Without Redis, slot 0 still polls every `WORKER_POLL_MS`.
+
+Run more workers with `docker compose up --scale worker=2`.
+
 ## Reading messages
 
 All reads show only the calling tenant's data.
@@ -198,6 +215,32 @@ yarn load-test
 
 It exits with 1 if the billing check fails or the run is not final within 15 minutes. `LOAD_TEST_BULK_COUNT`, `LOAD_TEST_TIMEOUT_MS` and `LOAD_TEST_API_URL` change the defaults.
 
+### Results
+
+_Not run yet._ The output of one real run goes here.
+
+## Assumptions and trade-offs
+
+- **Postgres is the queue.** The `messages` table is the queue, so a message and its charge are saved in one transaction and nothing can be queued but not saved. A broker would scale further but needs an outbox to stay consistent. See [DESIGN.md](docs/DESIGN.md).
+- **Charge on accept.** The price is taken when the message is accepted, so the balance can never go below zero. `FAILED` (the carrier never took it) is refunded; `UNDELIVERED` and `EXPIRED` are not, since the carrier took the message.
+- **Money in minor units.** Prices and balances are whole numbers (1 = 0.01), so no rounding errors.
+- **E.164 only.** Numbers must start with `+` and the country code. Nothing is guessed from a local format.
+- **Fixed price table.** One price per segment per country prefix, from the seed. Longest prefix wins.
+- **The carrier deduplicates by `message_id`.** A resubmit after a crash or timeout relies on this to avoid a second SMS. The mock carrier does it in memory.
+- **Webhooks are at least once.** A tenant may get the same webhook twice and should deduplicate by `message_id`.
+- **The live stream is best effort.** Missed events are not replayed; `GET /v1/messages` shows the current state.
+- **API keys are test keys.** They are created by the seed; there is no API to create tenants or rotate keys.
+
+## What to improve
+
+- **Sign webhooks** with a per-tenant secret, the same way DLRs are signed.
+- **Expire stuck messages.** A `SUBMITTED` message whose DLR never comes stays `SUBMITTED`; a sweep could mark it `EXPIRED` after a set time.
+- **Clean up old rows.** Idempotency keys and unmatched `pending_dlrs` are never deleted.
+- **Count attempts on submit, not on claim.** A claim adds an attempt even when the submit never happens (for example Redis is down), so such a message can run out of attempts early.
+- **Fairer turns.** Weight turns by segments, and give OTPs a priority lane.
+- **Metrics and tracing.** Queue depth, submit latency and DLR delay as Prometheus metrics.
+- **Scale past one table.** Partition `messages` by time and archive final ones, so the queue stays small. See [DESIGN.md](docs/DESIGN.md) for what breaks at 1,000 msg/s.
+
 ## Project structure
 
 A Nest monorepo: three apps share two libraries, imported as `@app/common/...` and `@app/infra/...`.
@@ -233,6 +276,7 @@ test/           end-to-end and integration tests
 
 - [Local setup](docs/local-setup.md): running the project, services, ports, the mock carrier and the worker
 - [Database schema](docs/schema.md): tables and conventions
+- [Design](docs/DESIGN.md): crash recovery, delivery guarantees, fairness and scaling limits
 
 ## License
 
