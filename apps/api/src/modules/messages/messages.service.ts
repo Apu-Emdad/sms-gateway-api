@@ -103,7 +103,7 @@ export class MessagesService {
     const total = quotes.reduce((sum, item) => sum + item.price, 0);
 
     let created = false;
-    let createdUids: string[] = [];
+    let createdMessages: { uid: string; to: string; text: string }[] = [];
 
     const response = await this.prisma.$transaction(async (tx) => {
       // 1. idempotency-Key: a repeat gets the saved response and creates nothing
@@ -147,6 +147,8 @@ export class MessagesService {
         select: {
           id: true,
           uid: true,
+          toNumber: true,
+          text: true,
           status: true,
           encoding: true,
           segments: true,
@@ -205,7 +207,11 @@ export class MessagesService {
       }
 
       created = true;
-      createdUids = savedMessages.map((message) => message.uid);
+      createdMessages = savedMessages.map((message) => ({
+        uid: message.uid,
+        to: message.toNumber,
+        text: message.text,
+      }));
 
       return result;
     });
@@ -218,9 +224,9 @@ export class MessagesService {
       });
       // 8. Live stream: the new messages appear as ACCEPTED
       this.statusPublisher.publish(
-        createdUids.map((uid) => ({
+        createdMessages.map((message) => ({
           tenantId: tenant.id,
-          uid,
+          ...message,
           status: 'ACCEPTED' as const,
         })),
       );

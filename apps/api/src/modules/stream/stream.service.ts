@@ -57,7 +57,13 @@ export class StreamService implements OnModuleDestroy {
             // tenantId stays on the server
             map((change): MessageEvent => ({
               type: 'status',
-              data: { uid: change.uid, status: change.status, at: change.at },
+              data: {
+                uid: change.uid,
+                to: change.to,
+                text: change.text,
+                status: change.status,
+                at: change.at,
+              },
             })),
           ),
           of<MessageEvent>({ type: 'ready', data: {} }),

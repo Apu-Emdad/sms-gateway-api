@@ -90,12 +90,12 @@ Run more workers with `docker compose up --scale worker=2`.
 
 All reads show only the calling tenant's data.
 
-| Route                    | Returns                                                                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/messages`       | Messages, newest first. Filters: `status`, `from` / `to` (created time), `client_ref`. Paging: `page`, `limit` (max 100)                |
-| `GET /v1/messages/{uid}` | One message with its event history. Another tenant's message returns `404`, the same as an unknown id                                   |
-| `GET /v1/balance`        | Balance, opening balance and a count of messages in each status                                                                         |
-| `GET /v1/stream`         | Live status changes as Server-Sent Events: `ready` once listening, then `status` events (`uid`, `status`, `at`) and a `ping` every 25 s |
+| Route                    | Returns                                                                                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/messages`       | Messages, newest first. Filters: `status`, `from` / `to` (created time), `client_ref`. Paging: `page`, `limit` (max 100)                              |
+| `GET /v1/messages/{uid}` | One message with its event history. Another tenant's message returns `404`, the same as an unknown id                                                 |
+| `GET /v1/balance`        | Balance, opening balance, callback URL and a count of messages in each status                                                                         |
+| `GET /v1/stream`         | Live status changes as Server-Sent Events: `ready` once listening, then `status` events (`uid`, `to`, `text`, `status`, `at`) and a `ping` every 25 s |
 
 Every status change (send API, worker, DLR) is published on the Redis channel `message-status` after its transaction commits. The API keeps one Redis subscriber and sends each change only to the owning tenant's open streams. The stream needs `X-API-Key` like every route, so a browser reads it with `fetch` (`EventSource` cannot send headers).
 

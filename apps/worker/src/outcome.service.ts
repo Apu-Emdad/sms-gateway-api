@@ -206,6 +206,8 @@ export class OutcomeService {
       statuses.map((status) => ({
         tenantId: message.tenantId,
         uid: message.uid,
+        to: message.toNumber,
+        text: message.text,
         status,
       })),
     );

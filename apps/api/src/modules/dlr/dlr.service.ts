@@ -35,7 +35,13 @@ export class DlrService {
       // 1. SUBMITTED -> final; only a SUBMITTED message moves, so status only goes forward
       const message = await tx.message.findUnique({
         where: { carrierId: dto.carrier_id },
-        select: { id: true, uid: true, tenantId: true },
+        select: {
+          id: true,
+          uid: true,
+          tenantId: true,
+          toNumber: true,
+          text: true,
+        },
       });
 
       if (message) {
@@ -71,6 +77,8 @@ export class DlrService {
         {
           tenantId: outcome.message.tenantId,
           uid: outcome.message.uid,
+          to: outcome.message.toNumber,
+          text: outcome.message.text,
           status,
         },
       ]);

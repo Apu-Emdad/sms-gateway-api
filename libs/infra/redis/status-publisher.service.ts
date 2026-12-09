@@ -9,6 +9,9 @@ export interface StatusChange {
   tenantId: string;
   // The message uid, the id clients know
   uid: string;
+  // Destination and text, so the dashboard's live feed can show the message
+  to: string;
+  text: string;
   status: MessageStatus;
   at: string;
 }
@@ -27,7 +30,13 @@ export class StatusPublisher {
   constructor(private readonly redis: RedisService) {}
 
   publish(
-    changes: { tenantId: bigint; uid: string; status: MessageStatus }[],
+    changes: {
+      tenantId: bigint;
+      uid: string;
+      to: string;
+      text: string;
+      status: MessageStatus;
+    }[],
   ): void {
     if (changes.length === 0) return;
 
@@ -37,6 +46,8 @@ export class StatusPublisher {
       const event: StatusChange = {
         tenantId: change.tenantId.toString(),
         uid: change.uid,
+        to: change.to,
+        text: change.text,
         status: change.status,
         at,
       };

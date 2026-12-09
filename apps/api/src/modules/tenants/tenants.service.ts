@@ -10,8 +10,9 @@ export class TenantsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The calling tenant's balance and a count of its messages in each status.
-   * Every status is listed, with 0 when it has none. Money is in minor units (1 = 0.01).
+   * The calling tenant's balance, its callback URL (null when webhooks are off) and
+   * a count of its messages in each status. Every status is listed, with 0 when it
+   * has none. Money is in minor units (1 = 0.01).
    */
   async getBalance(tenant: Tenant): Promise<Result> {
     const groups = await this.prisma.message.groupBy({
@@ -33,6 +34,7 @@ export class TenantsService {
         name: tenant.name,
         balance: tenant.balance,
         openingBalance: tenant.openingBalance,
+        callbackUrl: tenant.callbackUrl,
         counts,
       },
     };

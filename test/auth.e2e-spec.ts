@@ -90,6 +90,7 @@ describe('API key guard (e2e)', () => {
       name: 'Acme Bank',
       balance: 100_000_000,
       openingBalance: 100_000_000,
+      callbackUrl: null,
       counts: {
         ACCEPTED: 0,
         QUEUED: 0,

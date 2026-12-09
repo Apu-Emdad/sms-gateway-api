@@ -249,7 +249,7 @@ Test keys (for local use only):
 | `POST /v1/messages/quote` | Show the encoding, segments and price of a text. Sends nothing.             |
 | `GET /v1/messages`        | List your SMS, newest first. Filter by status, date and your own reference. |
 | `GET /v1/messages/{uid}`  | One SMS with its full history                                               |
-| `GET /v1/balance`         | Your balance and how many SMS are in each status                            |
+| `GET /v1/balance`         | Your balance, callback URL and how many SMS are in each status              |
 | `PUT /v1/callback-url`    | Set (or remove) the URL for webhooks                                        |
 | `GET /v1/stream`          | Live status changes, as they happen (Server-Sent Events)                    |
 | `POST /carrier/dlr`       | Used by the carrier to send DLRs. Needs a valid signature.                  |
