@@ -149,18 +149,19 @@ flowchart LR
 5. **A worker takes the SMS.**
    - 5.a A sleeping worker wakes up. If Redis is down, one worker still checks the table every few seconds.
    - 5.b It claims the next waiting SMS with `FOR UPDATE SKIP LOCKED`, taking tenants in turn, and sets `locked_until` (a 30 s lease) so no other worker takes it.
-6. **The worker waits for its turn.** A Redis script hands out one slot every 20 ms, shared by all workers (50 per second in total).
+6. **The worker waits for its turn (rate limiting).** The carrier accepts at most 50 SMS per second, so a Redis script hands out one submit slot every 20 ms, shared by all workers. The next free slot time is kept in the Redis key `carrier:next-submit-at`.
 7. **The worker submits it to the carrier** with `POST /submit` and `message_id` = the message ID. It waits at most 3 s.
    - 7.a The carrier answers `200` with its own `carrier_id`.
-     - 7.a.a The status becomes `SUBMITTED`.
+     - 7.a.a The status becomes `SUBMITTED`, and the `carrier_id` is saved.
+     - 7.a.b In the same transaction, it locks the `carrier_id` and checks `pending_dlrs` for a DLR that arrived early (8.b). If one is there, it is applied right away: the status moves on to `DELIVERED` (or `UNDELIVERED`, `EXPIRED`), and the pending row is deleted.
    - 7.b The carrier is busy (`429`, `503`) or does not answer in 3 s.
      - 7.b.a The status becomes `QUEUED`. It is tried again after 1 s, 2 s, 4 s … up to 30 s, from step 5.
-     - 7.b.b No answer is a special case: the carrier may have taken the SMS. The retry sends the same `message_id`, so the carrier returns the same `carrier_id` and does not send it again.
+     - 7.b.b No answer is a special case: the carrier may have taken the SMS. The message is still set to `QUEUED` and tried again, as in 7.b.a. The retry sends the same `message_id`, so the carrier returns the same `carrier_id` and does not send it again.
    - 7.c The carrier says the SMS is wrong (`400`), or all tries are used up.
      - 7.c.a The status becomes `FAILED`, and a `REFUND` row gives the money back. A row is also added to `webhook_deliveries` (step 9).
 8. **The carrier reports the result** with a DLR to `POST /carrier/dlr`.
    - 8.a The API checks the `X-Signature` header. A missing or wrong signature gets `401` and changes nothing.
-   - 8.b If the DLR comes before step 7.a.a is saved, it is kept in `pending_dlrs` and applied right after.
+   - 8.b If the DLR comes before step 7.a.a is saved, no message has that `carrier_id` yet. The DLR is kept in `pending_dlrs`, and step 7.a.b applies it. Both sides lock the same `carrier_id`, so the DLR is never lost between them.
    - 8.c The status moves from `SUBMITTED` to `DELIVERED` (or `UNDELIVERED`, `EXPIRED`). A late or repeated DLR changes nothing. In the same transaction, a row is added to `webhook_deliveries`.
 9. **Acme Bank is told**, if it set a callback URL.
    - 9.a The worker's webhook loop reads the waiting rows in `webhook_deliveries`.
