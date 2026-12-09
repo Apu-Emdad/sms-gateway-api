@@ -1,6 +1,4 @@
-import 'reflect-metadata';
 import { applyDecorators } from '@nestjs/common';
-import { plainToInstance } from 'class-transformer';
 import {
   IsInt,
   IsNotEmpty,
@@ -10,8 +8,8 @@ import {
   IsUrl,
   Max,
   Min,
-  validateSync,
 } from 'class-validator';
+import { validateEnvWith } from '@app/common/utils/validate-env.js';
 
 // A share between 0 and 1, e.g. 0.03 = 3%
 const IsRate = () => applyDecorators(IsNumber(), Min(0), Max(1));
@@ -78,22 +76,4 @@ export class CarrierEnv {
 }
 
 // Used by ConfigModule: throws on startup when a variable is missing or invalid.
-export function validateCarrierEnv(
-  config: Record<string, unknown>,
-): CarrierEnv {
-  const env = plainToInstance(CarrierEnv, config, {
-    enableImplicitConversion: true,
-    exposeDefaultValues: true,
-  });
-  const errors = validateSync(env, { skipMissingProperties: false });
-  if (errors.length) {
-    const problems = errors
-      .map(
-        (error) =>
-          `  - ${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`,
-      )
-      .join('\n');
-    throw new Error(`Invalid environment variables:\n${problems}`);
-  }
-  return env;
-}
+export const validateCarrierEnv = validateEnvWith(CarrierEnv);

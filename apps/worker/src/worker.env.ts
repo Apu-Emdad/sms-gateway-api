@@ -1,7 +1,6 @@
-import 'reflect-metadata';
-import { plainToInstance } from 'class-transformer';
-import { IsInt, IsPositive, IsUrl, Min, validateSync } from 'class-validator';
+import { IsInt, IsPositive, IsUrl, Min } from 'class-validator';
 import { Env } from '@app/common/config/env.js';
+import { validateEnvWith } from '@app/common/utils/validate-env.js';
 
 /**
  * Settings of the worker
@@ -56,20 +55,4 @@ export class WorkerEnv extends Env {
 }
 
 // Used by ConfigModule: throws on startup when a variable is missing or invalid.
-export function validateWorkerEnv(config: Record<string, unknown>): WorkerEnv {
-  const env = plainToInstance(WorkerEnv, config, {
-    enableImplicitConversion: true,
-    exposeDefaultValues: true,
-  });
-  const errors = validateSync(env, { skipMissingProperties: false });
-  if (errors.length) {
-    const problems = errors
-      .map(
-        (error) =>
-          `  - ${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`,
-      )
-      .join('\n');
-    throw new Error(`Invalid environment variables:\n${problems}`);
-  }
-  return env;
-}
+export const validateWorkerEnv = validateEnvWith(WorkerEnv);

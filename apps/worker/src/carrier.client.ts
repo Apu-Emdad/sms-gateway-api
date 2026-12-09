@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import axios, { type AxiosResponse } from 'axios';
 import type { ClaimedMessage } from './queue.service.js';
 import type { WorkerEnv } from './worker.env.js';
+import { errorText } from '@app/common/utils/error-text.js';
 
 /**
  * What a submit means for the message:
@@ -55,7 +56,7 @@ export class CarrierClient {
         kind: 'retry',
         reason: axios.isCancel(error)
           ? `timeout after ${timeoutMs} ms`
-          : `network error: ${error instanceof Error ? error.message : String(error)}`,
+          : `network error: ${errorText(error)}`,
       };
     }
 

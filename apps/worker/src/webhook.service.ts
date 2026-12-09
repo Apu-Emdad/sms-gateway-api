@@ -7,8 +7,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
+import { backoffMs } from '@app/common/utils/backoff.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import type { WorkerEnv } from './worker.env.js';
+import { errorText } from '@app/common/utils/error-text.js';
 
 // A webhook a slot has claimed
 interface ClaimedWebhook {
@@ -72,10 +74,7 @@ export class WebhookService
         if (!(await this.processNext())) await sleep(pollMs);
       } catch (error) {
         // The lease runs out and the webhook is claimed again; keep the slot alive
-        this.logger.error(
-          'Webhook slot error',
-          error instanceof Error ? error.stack : String(error),
-        );
+        this.logger.error('Webhook slot error', errorText(error, true));
         await sleep(pollMs);
       }
     }
@@ -139,7 +138,7 @@ export class WebhookService
         : `HTTP ${res.status}`;
     } catch (error) {
       if (axios.isCancel(error)) return `timeout after ${timeoutMs} ms`;
-      return `network error: ${error instanceof Error ? error.message : String(error)}`;
+      return `network error: ${errorText(error)}`;
     }
   }
 
@@ -176,7 +175,7 @@ export class WebhookService
       return;
     }
 
-    const delayMs = webhookBackoffMs(webhook.attempts);
+    const delayMs = backoffMs(webhook.attempts, 300_000);
     await this.prisma.webhookDelivery.updateMany({
       where: claimed,
       data: {
@@ -188,10 +187,4 @@ export class WebhookService
       `Webhook ${webhook.id} retry in ${delayMs} ms (attempt ${webhook.attempts}: ${error})`,
     );
   }
-}
-
-// 1 s, 2 s, 4 s ... up to 5 minutes, give or take 20%
-export function webhookBackoffMs(attempt: number): number {
-  const base = Math.min(1000 * 2 ** (attempt - 1), 300_000);
-  return Math.round(base * (0.8 + Math.random() * 0.4));
 }

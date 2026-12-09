@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { backoffMs } from '@app/common/utils/backoff.js';
 import { DLR_TO_MESSAGE_STATUS } from '@app/common/utils/sms/dlr-status.js';
 import { createWebhookOutbox } from '@app/common/utils/webhook-outbox.js';
 import type { Prisma } from '@app/infra/generated/prisma/client.js';
@@ -63,26 +64,15 @@ export class OutcomeService {
    */
   async markSubmitted(message: ClaimedMessage, carrierId: string) {
     const changed = await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.message.updateMany({
-        where: { id: message.id, status: { in: [...IN_QUEUE] } },
-        data: {
-          status: 'SUBMITTED',
-          carrierId,
-          submittedAt: new Date(),
-          lockedUntil: null,
-          lastError: null,
-        },
-      });
+      const moved = await this.leaveQueue(
+        tx,
+        message,
+        'SUBMITTED',
+        { carrierId, submittedAt: new Date(), lastError: null },
+        `carrier_id ${carrierId}`,
+      );
       // Already past the queue, e.g. a slot whose lease ran out submitted it too
-      if (count === 0) return [];
-
-      await tx.messageEvent.create({
-        data: {
-          messageId: message.id,
-          status: 'SUBMITTED',
-          note: `carrier_id ${carrierId}`,
-        },
-      });
+      if (!moved) return [];
 
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${carrierId}))`;
 
@@ -129,28 +119,16 @@ export class OutcomeService {
 
   // QUEUED again, due after a backoff that doubles with each attempt
   async scheduleRetry(message: ClaimedMessage, reason: string) {
-    const delayMs = backoffMs(message.attempts);
-    const changed = await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.message.updateMany({
-        where: { id: message.id, status: { in: [...IN_QUEUE] } },
-        data: {
-          status: 'QUEUED',
-          nextAttemptAt: new Date(Date.now() + delayMs),
-          lockedUntil: null,
-          lastError: reason,
-        },
-      });
-      if (count === 0) return false;
-
-      await tx.messageEvent.create({
-        data: {
-          messageId: message.id,
-          status: 'QUEUED',
-          note: `attempt ${message.attempts} failed: ${reason}; next try in ${Math.round(delayMs / 1000)} s`,
-        },
-      });
-      return true;
-    });
+    const delayMs = backoffMs(message.attempts, 30_000);
+    const changed = await this.prisma.$transaction((tx) =>
+      this.leaveQueue(
+        tx,
+        message,
+        'QUEUED',
+        { nextAttemptAt: new Date(Date.now() + delayMs), lastError: reason },
+        `attempt ${message.attempts} failed: ${reason}; next try in ${Math.round(delayMs / 1000)} s`,
+      ),
+    );
     if (changed) this.publish(message, ['QUEUED']);
     this.logger.log(
       `Message UID -${message.uid} retry in ${delayMs} ms (attempt ${message.attempts}: ${reason})`,
@@ -163,16 +141,14 @@ export class OutcomeService {
    */
   async fail(message: ClaimedMessage, reason: string) {
     const changed = await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.message.updateMany({
-        where: { id: message.id, status: { in: [...IN_QUEUE] } },
-        data: {
-          status: 'FAILED',
-          completedAt: new Date(),
-          lockedUntil: null,
-          lastError: reason,
-        },
-      });
-      if (count === 0) return false;
+      const moved = await this.leaveQueue(
+        tx,
+        message,
+        'FAILED',
+        { completedAt: new Date(), lastError: reason },
+        `${reason}; refunded ${message.price}`,
+      );
+      if (!moved) return false;
 
       await tx.ledgerEntry.create({
         data: {
@@ -186,18 +162,31 @@ export class OutcomeService {
         where: { id: message.tenantId },
         data: { balance: { increment: message.price } },
       });
-      await tx.messageEvent.create({
-        data: {
-          messageId: message.id,
-          status: 'FAILED',
-          note: `${reason}; refunded ${message.price}`,
-        },
-      });
       await createWebhookOutbox(tx, message.id);
       return true;
     });
     if (changed) this.publish(message, ['FAILED']);
     this.logger.warn(`${message.uid} failed and refunded: ${reason}`);
+  }
+
+  // Moves a message still in the queue to a new status, with its event; false if it already left
+  private async leaveQueue(
+    tx: Prisma.TransactionClient,
+    message: ClaimedMessage,
+    status: MessageStatus,
+    data: Prisma.MessageUpdateManyMutationInput,
+    note: string,
+  ): Promise<boolean> {
+    const { count } = await tx.message.updateMany({
+      where: { id: message.id, status: { in: [...IN_QUEUE] } },
+      data: { ...data, status, lockedUntil: null },
+    });
+    if (count === 0) return false;
+
+    await tx.messageEvent.create({
+      data: { messageId: message.id, status, note },
+    });
+    return true;
   }
 
   // Live stream, after the commit
@@ -212,10 +201,4 @@ export class OutcomeService {
       })),
     );
   }
-}
-
-// 1 s, 2 s, 4 s ... up to 30 s, give or take 20%, so retries do not all land together
-export function backoffMs(attempt: number): number {
-  const base = Math.min(1000 * 2 ** (attempt - 1), 30_000);
-  return Math.round(base * (0.8 + Math.random() * 0.4));
 }

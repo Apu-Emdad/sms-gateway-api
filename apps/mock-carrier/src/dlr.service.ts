@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import type { CarrierEnv } from './carrier.env.js';
 import { randomBetween } from './random.js';
+import { errorText } from '@app/common/utils/error-text.js';
 
 type DlrStatus = 'DELIVRD' | 'UNDELIV' | 'EXPIRED';
 
@@ -93,8 +94,7 @@ export class DlrService {
         `DLR ${carrierId} ${body} sig=${signature} -> ${res.status}`,
       );
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`DLR ${carrierId} failed: ${reason}`);
+      this.logger.warn(`DLR ${carrierId} failed: ${errorText(error)}`);
     }
   }
 }

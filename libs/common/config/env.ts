@@ -1,5 +1,3 @@
-import 'reflect-metadata';
-import { plainToInstance } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -9,8 +7,8 @@ import {
   IsUrl,
   Max,
   Min,
-  validateSync,
 } from 'class-validator';
+import { validateEnvWith } from '@app/common/utils/validate-env.js';
 
 export class Env {
   @IsIn(['development', 'test', 'production'])
@@ -48,20 +46,4 @@ export class Env {
 }
 
 // Used by ConfigModule: throws on startup when a variable is missing or invalid.
-export function validateEnv(config: Record<string, unknown>): Env {
-  const env = plainToInstance(Env, config, {
-    enableImplicitConversion: true,
-    exposeDefaultValues: true,
-  });
-  const errors = validateSync(env, { skipMissingProperties: false });
-  if (errors.length) {
-    const problems = errors
-      .map(
-        (error) =>
-          `  - ${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`,
-      )
-      .join('\n');
-    throw new Error(`Invalid environment variables:\n${problems}`);
-  }
-  return env;
-}
+export const validateEnv = validateEnvWith(Env);

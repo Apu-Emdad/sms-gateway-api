@@ -14,6 +14,7 @@ import { OutcomeService } from './outcome.service.js';
 import { QueueService } from './queue.service.js';
 import { RateLimiterService } from './rate-limiter.service.js';
 import type { WorkerEnv } from './worker.env.js';
+import { errorText } from '@app/common/utils/error-text.js';
 
 // How long a waiting slot sleeps if no wake-up comes; only a safety net
 const IDLE_SLOT_WAIT_MS = 60_000;
@@ -93,8 +94,9 @@ export class WorkerService
       this.subscriber.on('message', () => this.wakeAll());
       await this.subscriber.subscribe(WORKER_WAKE_CHANNEL);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`No wake-ups from Redis, polling only: ${reason}`);
+      this.logger.warn(
+        `No wake-ups from Redis, polling only: ${errorText(error)}`,
+      );
     }
   }
 
@@ -122,10 +124,7 @@ export class WorkerService
         }
       } catch (error) {
         // The lease runs out and the message is claimed again; keep the slot alive
-        this.logger.error(
-          'Slot error',
-          error instanceof Error ? error.stack : String(error),
-        );
+        this.logger.error('Slot error', errorText(error, true));
         await sleep(pollMs);
       }
     }

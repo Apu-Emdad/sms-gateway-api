@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import type { Result } from '../interfaces/result.interface.js';
+import { errorText } from '../utils/error-text.js';
 
 interface LogErrorInput {
   errorMessage: string;
@@ -17,11 +18,7 @@ export class ErrorLoggerService {
   constructor(private readonly config: ConfigService<Env, true>) {}
 
   logError({ errorMessage, errorStack, context }: LogErrorInput): Result {
-    this.logger.error(
-      errorMessage,
-      errorStack instanceof Error ? errorStack.stack : String(errorStack),
-      context,
-    );
+    this.logger.error(errorMessage, errorText(errorStack, true), context);
 
     const isProduction =
       this.config.get('NODE_ENV', { infer: true }) === 'production';
@@ -30,11 +27,7 @@ export class ErrorLoggerService {
       status: 500,
       message: errorMessage,
       // Raw error text can reveal internals (SQL, file paths), so it is only sent outside production.
-      error: isProduction
-        ? undefined
-        : errorStack instanceof Error
-          ? errorStack.message
-          : String(errorStack),
+      error: isProduction ? undefined : errorText(errorStack),
       context,
     };
   }

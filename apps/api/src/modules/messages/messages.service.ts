@@ -21,6 +21,7 @@ import type {
   SendMessageDto,
 } from './messages.dto.js';
 import { IdempotencyService } from './idempotency.service.js';
+import { errorText } from '@app/common/utils/error-text.js';
 
 type Mode = 'single' | 'batch';
 
@@ -102,7 +103,6 @@ export class MessagesService {
     const quotes = await this.getQuotes(mode, messages);
     const total = quotes.reduce((sum, item) => sum + item.price, 0);
 
-    let created = false;
     let createdMessages: { uid: string; to: string; text: string }[] = [];
 
     const response = await this.prisma.$transaction(async (tx) => {
@@ -206,7 +206,6 @@ export class MessagesService {
         await this.idempotency.saveResponse(tx, idempotencyKeyId, result);
       }
 
-      created = true;
       createdMessages = savedMessages.map((message) => ({
         uid: message.uid,
         to: message.toNumber,
@@ -217,10 +216,9 @@ export class MessagesService {
     });
 
     //7. Wakes idle workers, after the commit so they can already see the new messages.
-    if (created) {
+    if (createdMessages.length > 0) {
       this.redis.publish(WORKER_WAKE_CHANNEL, '1').catch((error: unknown) => {
-        const reason = error instanceof Error ? error.message : String(error);
-        this.logger.warn(`Could not wake the workers: ${reason}`);
+        this.logger.warn(`Could not wake the workers: ${errorText(error)}`);
       });
       // 8. Live stream: the new messages appear as ACCEPTED
       this.statusPublisher.publish(

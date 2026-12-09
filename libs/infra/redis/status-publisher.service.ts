@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { MessageStatus } from '../generated/prisma/enums.js';
 import { MESSAGE_STATUS_CHANNEL } from './channels.js';
 import { RedisService } from './redis.service.js';
+import { errorText } from '@app/common/utils/error-text.js';
 
 // One status change, as published on MESSAGE_STATUS_CHANNEL
 export interface StatusChange {
@@ -54,8 +55,7 @@ export class StatusPublisher {
       pipeline.publish(MESSAGE_STATUS_CHANNEL, JSON.stringify(event));
     }
     pipeline.exec().catch((error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`Could not publish status changes: ${reason}`);
+      this.logger.warn(`Could not publish status changes: ${errorText(error)}`);
     });
   }
 }
