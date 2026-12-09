@@ -217,7 +217,36 @@ It exits with 1 if the billing check fails or the run is not final within 15 min
 
 ### Results
 
-_Not run yet._ The output of one real run goes here.
+One run on a local machine (dev mode, one worker, default `.env`):
+
+```
+=== Load test report ===
+Total time:          240.4s
+Messages:            10234
+Average submit rate: 43.4 msg/s
+OTP accept→SUBMITTED: p50 369ms, p95 714ms (233 OTPs)
+Final states:
+  DELIVERED    9119
+  UNDELIVERED  681
+  EXPIRED      327
+  FAILED       107
+Billing check:
+  Acme Bank  PASS  balance = opening - ledger (99919500 vs 100000000 - 80500)
+  Acme Bank  PASS  one charge per message (234 charges, 234 messages)
+  Acme Bank  PASS  one refund per FAILED (1 refunds, 1 failed)
+  Acme Bank  PASS  balance drop = charged - refunded (8155 vs 8155)
+  ShopFast   PASS  balance = opening - ledger (99653485 vs 100000000 - 346515)
+  ShopFast   PASS  one charge per message (10000 charges, 10000 messages)
+  ShopFast   PASS  one refund per FAILED (106 refunds, 106 failed)
+  ShopFast   PASS  balance drop = charged - refunded (346290 vs 346290)
+
+Result: PASS
+```
+
+- **Fairness:** Acme's OTPs reached the carrier in under 1 s (p95 714 ms) while 10,000 ShopFast messages were queued.
+- **Final states** match the mock carrier's settings: about 7% `UNDELIVERED`, 3% `EXPIRED`, 1% `FAILED`.
+- **Submit rate:** 43.4 counts only messages that ended `SUBMITTED`, over the time up to the last submit. Failed attempts (503, 429, timeout) also use rate-limit slots, and the last submits are retries after backoffs of up to 30 s, so the figure is below the 50/s limit.
+- **Acme balance** includes messages from earlier manual tests; the per-message checks cover this run only.
 
 ## Assumptions and trade-offs
 
