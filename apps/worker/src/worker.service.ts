@@ -58,10 +58,6 @@ export class WorkerService
     );
 
     await this.subscribe();
-
-    this.logger.log(
-      `Worker started: ${concurrency} slots, ${this.config.get('WORKER_RATE_LIMIT_PER_SECOND', { infer: true })} submits/s, carrier ${this.config.get('CARRIER_URL', { infer: true })}`,
-    );
   }
 
   // Lets every slot finish the message it holds; nothing new is claimed

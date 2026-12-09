@@ -47,7 +47,6 @@ export class WebhookService
     const concurrency = this.config.get('WEBHOOK_CONCURRENCY', { infer: true });
     this.running = true;
     this.slots = Array.from({ length: concurrency }, () => this.runSlot());
-    this.logger.log(`Webhook loop started: ${concurrency} slots`);
   }
 
   // Lets every slot finish the webhook it holds

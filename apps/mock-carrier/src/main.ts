@@ -9,7 +9,7 @@
  * Built with the API into dist/; run it with `yarn carrier:dev`, or in Docker
  * with `node dist/mock-carrier/main.js`.
  */
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { CarrierEnv } from './carrier.env.js';
@@ -25,11 +25,25 @@ async function bootstrap() {
   const port = config.get('CARRIER_PORT', { infer: true });
   const gatewayUrl = config.get('CARRIER_GATEWAY_URL', { infer: true });
   await app.listen(port);
+  printStartupInfo(port, gatewayUrl);
+}
 
-  Logger.log(
-    `Mock carrier on port ${port}, sending DLRs to ${gatewayUrl}/carrier/dlr`,
-    'Bootstrap',
-  );
+function printStartupInfo(port: number, gatewayUrl: string): void {
+  const divider = '='.repeat(45);
+
+  const lines = [
+    '',
+    divider,
+    '  Mock carrier is running',
+    '',
+    `  Local:    http://localhost:${port}`,
+    `  Submit:   http://localhost:${port}/submit`,
+    `  DLRs to:  ${gatewayUrl}/carrier/dlr`,
+    divider,
+    '',
+  ];
+
+  console.log(lines.join('\n'));
 }
 
 await bootstrap();
