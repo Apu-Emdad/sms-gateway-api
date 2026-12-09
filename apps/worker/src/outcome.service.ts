@@ -153,7 +153,7 @@ export class OutcomeService {
     });
     if (changed) this.publish(message, ['QUEUED']);
     this.logger.log(
-      `${message.uid} retry in ${delayMs} ms (attempt ${message.attempts}: ${reason})`,
+      `Message UID -${message.uid} retry in ${delayMs} ms (attempt ${message.attempts}: ${reason})`,
     );
   }
 
