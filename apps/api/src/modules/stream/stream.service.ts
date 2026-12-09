@@ -23,7 +23,7 @@ import { RedisService } from '@app/infra/redis/redis.service.js';
 import type { StatusChange } from '@app/infra/redis/status-publisher.service.js';
 
 // Keep-alive event, so proxies do not close a quiet stream
-const PING_MS = 25_000;
+const PING_MS = 250_000;
 
 /**
  * Live status changes
