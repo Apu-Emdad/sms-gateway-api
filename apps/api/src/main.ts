@@ -20,6 +20,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true,
   });
+  // A full batch (1,000 messages of up to 1,600 characters) is well over the 100 KB default
+  app.useBodyParser('json', { limit: '2mb' });
   configureApp(app);
 
   const swaggerConfig = new DocumentBuilder()
