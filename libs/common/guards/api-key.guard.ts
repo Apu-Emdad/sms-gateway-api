@@ -11,7 +11,7 @@ import type { Tenant } from '@app/infra/generated/prisma/client.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 
-// Header every tenant request sends its API key in
+// header every tenant request sends its API key in
 export const API_KEY_HEADER = 'X-API-Key';
 
 declare module 'express' {
@@ -20,13 +20,6 @@ declare module 'express' {
   }
 }
 
-/**
- * Global API key guard
- *
- * Every route needs a tenant API key in the X-API-Key header, unless it has @Public().
- * The key is hashed with SHA-256 and looked up in tenants.api_key_hash; the plain key
- * is never stored. The tenant found is put on request.tenant for @CurrentTenant().
- */
 @Injectable()
 export class ApiKeyGuard implements CanActivate {
   constructor(

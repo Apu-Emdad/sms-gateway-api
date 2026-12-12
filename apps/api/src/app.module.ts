@@ -31,11 +31,11 @@ import { TenantsModule } from './modules/tenants/tenants.module.js';
     StreamModule,
   ],
   providers: [
-    // Needs a tenant API key on every route without @Public().
+    // needs a tenant API key on every route without @Public().
     { provide: APP_GUARD, useClass: ApiKeyGuard },
-    // Passes the route's @ErrorMessage to HttpExceptionFilter.
+    // passes the route's @ErrorMessage to HttpExceptionFilter.
     { provide: APP_INTERCEPTOR, useClass: ErrorMessageInterceptor },
-    // Sends every error that escapes a request in the Result shape.
+    // sends every error that escapes a request in the Result shape.
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],
 })

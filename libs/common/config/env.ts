@@ -35,15 +35,15 @@ export class Env {
   @Max(15)
   REDIS_DB: number = 0;
 
-  // Origin of the dashboard, allowed by CORS to call the API
+  // origin of the dashboard, allowed by CORS to call the API
   @IsUrl({ require_tld: false })
   WEB_ORIGIN: string = 'http://localhost:5001';
 
-  // Shared with the carrier: DLRs are signed with it (X-Signature)
+  // shared with the carrier: DLRs are signed with it (X-Signature)
   @IsString()
   @IsNotEmpty()
   DLR_SECRET: string;
 }
 
-// Used by ConfigModule: throws on startup when a variable is missing or invalid.
+// used by ConfigModule: throws on startup when a variable is missing or invalid.
 export const validateEnv = validateEnvWith(Env);

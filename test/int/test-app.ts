@@ -11,7 +11,7 @@ export const SHOPFAST_KEY = 'shopfast-test-key-0001';
 const sha256 = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 
-// Boots the whole app on a random port, with the real database
+// boots the whole app on a random port, with the real database
 export async function createTestApp() {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -20,15 +20,11 @@ export async function createTestApp() {
     rawBody: true,
   });
   configureApp(app);
-  // Listening first lets many requests run at the same time in one test
+  // listening first lets many requests run at the same time in one test
   await app.listen(0);
   return { app, prisma: app.get(PrismaService) };
 }
 
-/**
- * Empties every table, then adds the two tenants and the price table.
- * Refuses to run unless the database name ends in "_test".
- */
 export async function resetDatabase(
   prisma: PrismaService,
   balances: { acme?: number; shopFast?: number } = {},
@@ -70,10 +66,6 @@ export async function resetDatabase(
   });
 }
 
-/**
- * Balance and ledger of one tenant, for the billing rule
- * balance = opening_balance - SUM(ledger amounts).
- */
 export async function billingOf(prisma: PrismaService, name: string) {
   const tenant = await prisma.tenant.findUniqueOrThrow({ where: { name } });
   const ledger = await prisma.ledgerEntry.aggregate({
@@ -89,10 +81,6 @@ export async function billingOf(prisma: PrismaService, name: string) {
   };
 }
 
-/**
- * An ACCEPTED message as the send API would leave it: charged, with its ledger
- * CHARGE row, so the billing rule still holds. Returns the message row.
- */
 export async function seedMessage(
   prisma: PrismaService,
   tenantName: string,

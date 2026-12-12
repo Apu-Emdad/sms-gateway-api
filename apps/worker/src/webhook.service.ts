@@ -12,7 +12,7 @@ import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import type { WorkerEnv } from './worker.env.js';
 import { errorText } from '@app/common/utils/error-text.js';
 
-// A webhook a slot has claimed
+// a webhook a slot has claimed
 interface ClaimedWebhook {
   id: bigint;
   url: string;
@@ -20,16 +20,6 @@ interface ClaimedWebhook {
   attempts: number;
 }
 
-/**
- * Webhook loop
- *
- * Sends the webhook_deliveries outbox to the tenants' callback URLs. It has its own
- * WEBHOOK_CONCURRENCY slots, apart from the submit slots, so a slow or broken tenant
- * endpoint only ever holds webhook slots and never slows down sending.
- *
- * Tenants take turns, like the submit queue, so one tenant's broken endpoint with a
- * big backlog does not delay another tenant's webhooks either.
- */
 @Injectable()
 export class WebhookService
   implements OnApplicationBootstrap, OnApplicationShutdown
@@ -37,7 +27,7 @@ export class WebhookService
   private readonly logger = new Logger(WebhookService.name);
   private running = false;
   private slots: Promise<void>[] = [];
-  // Last tenant served, for the round robin
+  // last tenant served, for the round robin
   private lastTenantId = 0n;
 
   constructor(
@@ -51,13 +41,13 @@ export class WebhookService
     this.slots = Array.from({ length: concurrency }, () => this.runSlot());
   }
 
-  // Lets every slot finish the webhook it holds
+  // lets every slot finish the webhook it holds
   async onApplicationShutdown() {
     this.running = false;
     await Promise.all(this.slots);
   }
 
-  // One webhook from claim to saved result; false when nothing was due
+  // one webhook from claim to saved result; false when nothing was due
   async processNext(): Promise<boolean> {
     const webhook = await this.claimNext();
     if (!webhook) return false;
@@ -73,19 +63,13 @@ export class WebhookService
       try {
         if (!(await this.processNext())) await sleep(pollMs);
       } catch (error) {
-        // The lease runs out and the webhook is claimed again; keep the slot alive
+        // the lease runs out and the webhook is claimed again; keep the slot alive
         this.logger.error('Webhook slot error', errorText(error, true));
         await sleep(pollMs);
       }
     }
   }
 
-  /**
-   * Claims the next due webhook, taking tenants in turn.
-   *
-   * Claiming moves next_attempt_at past the request timeout: that is the lease. If
-   * the worker dies mid-request, the webhook becomes due again by itself.
-   */
   private async claimNext(): Promise<ClaimedWebhook | null> {
     const tenants = await this.prisma.$queryRaw<{ tenantId: bigint }[]>`
       SELECT tenant_id AS "tenantId" FROM webhook_deliveries
@@ -126,11 +110,11 @@ export class WebhookService
     const timeoutMs = this.config.get('WEBHOOK_TIMEOUT_MS', { infer: true });
     try {
       const res = await axios.post(webhook.url, webhook.payload, {
-        // Every status is an answer, not an error
+        // every status is an answer, not an error
         validateStatus: () => true,
-        // A redirect is not a success; the tenant should fix its URL
+        // a redirect is not a success; the tenant should fix its URL
         maxRedirects: 0,
-        // Aborts after the whole time, not only when the connection goes quiet
+        // aborts after the whole time, not only when the connection goes quiet
         signal: AbortSignal.timeout(timeoutMs),
       });
       return res.status >= 200 && res.status < 300
@@ -142,10 +126,6 @@ export class WebhookService
     }
   }
 
-  /**
-   * DELIVERED, or due again after a backoff, or FAILED after the last attempt.
-   * Only applies if this slot still holds the claim (same attempts, still PENDING).
-   */
   private async saveResult(webhook: ClaimedWebhook, error: string | null) {
     const claimed = {
       id: webhook.id,

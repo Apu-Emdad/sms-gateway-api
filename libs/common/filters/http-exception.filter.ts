@@ -10,15 +10,6 @@ import type { Result } from '../interfaces/result.interface.js';
 
 const GENERIC_ERROR_MESSAGE = 'An error occurred';
 
-/**
- * Global error handler
- *
- * Sends every error that escapes a request in the Result shape.
- * - HTTP errors (validation, guards, thrown HttpExceptions) keep their status.
- *   Validation errors put the list of problems in `data`.
- * - Unexpected errors are logged and become a 500. Users get the route's
- *   @ErrorMessage text (or a generic one); the raw error is only included outside production.
- */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   constructor(private readonly errorLogger: ErrorLoggerService) {}

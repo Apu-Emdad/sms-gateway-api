@@ -11,17 +11,11 @@ import {
 } from 'class-validator';
 import { validateEnvWith } from '@app/common/utils/validate-env.js';
 
-// A share between 0 and 1, e.g. 0.03 = 3%
+// a share between 0 and 1, e.g. 0.03 = 3%
 const IsRate = () => applyDecorators(IsNumber(), Min(0), Max(1));
-// A duration in milliseconds
+// a duration in milliseconds
 const IsMs = () => applyDecorators(IsInt(), Min(0));
 
-/**
- * Settings of the mock carrier
- *
- * Every value comes from an environment variable and is required, except
- * CARRIER_PORT. .env.example has the task's numbers.
- */
 export class CarrierEnv {
   @IsInt()
   @IsPositive()
@@ -75,5 +69,5 @@ export class CarrierEnv {
   CARRIER_DLR_EARLY_RATE: number;
 }
 
-// Used by ConfigModule: throws on startup when a variable is missing or invalid.
+// used by ConfigModule: throws on startup when a variable is missing or invalid.
 export const validateCarrierEnv = validateEnvWith(CarrierEnv);

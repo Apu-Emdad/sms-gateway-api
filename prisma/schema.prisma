@@ -1,6 +1,3 @@
-// Design and rationale: docs/schema.md
-// Money columns are whole numbers in minor units (1 = 0.01 of the billing currency).
-
 generator client {
   provider = "prisma-client"
   output   = "../libs/infra/generated/prisma"
@@ -101,9 +98,9 @@ model Message {
   ledgerEntries   LedgerEntry[]
   webhookDelivery WebhookDelivery?
 
-  // Worker: next due message per tenant. List: one tenant's messages by status.
+  // worker: next due message per tenant. List: one tenant's messages by status.
   @@index([tenantId, status, nextAttemptAt])
-  // List: one tenant's messages, newest first, by date range.
+  // list: one tenant's messages, newest first, by date range.
   @@index([tenantId, createdAt])
   @@map("messages")
 }
@@ -118,7 +115,7 @@ model MessageEvent {
 
   messageInfo Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
-  // Message detail: the history of one message.
+  // message detail: the history of one message.
   @@index([messageId])
   @@map("message_events")
 }
@@ -129,16 +126,16 @@ model LedgerEntry {
   tenantId  BigInt     @map("tenant_id")
   messageId BigInt     @map("message_id")
   type      LedgerType
-  // Positive for a charge, negative for a refund, so balance = opening_balance - SUM(amount).
+  // positive for a charge, negative for a refund, so balance = opening_balance - SUM(amount).
   amount    Int
   createdAt DateTime   @default(now()) @map("created_at")
 
   tenantInfo  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   messageInfo Message @relation(fields: [messageId], references: [id], onDelete: Restrict)
 
-  // At most one charge and one refund per message.
+  // at most one charge and one refund per message.
   @@unique([messageId, type])
-  // Billing check: sum of one tenant's ledger.
+  // billing check: sum of one tenant's ledger.
   @@index([tenantId])
   @@map("ledger_entries")
 }
@@ -159,7 +156,7 @@ model IdempotencyKey {
   @@map("idempotency_keys")
 }
 
-// A DLR that arrived before the submit response, kept until its carrier_id is known.
+// a DLR that arrived before the submit response, kept until its carrier_id is known.
 model PendingDlr {
   id               BigInt           @id @default(autoincrement())
   uid              String           @unique @default(dbgenerated("generate_uid()"))
@@ -168,7 +165,7 @@ model PendingDlr {
   carrierTimestamp DateTime         @map("carrier_timestamp")
   createdAt        DateTime         @default(now()) @map("created_at")
 
-  // Worker: DLRs waiting for a carrier_id it just saved.
+  // worker: DLRs waiting for a carrier_id it just saved.
   @@index([carrierId])
   @@map("pending_dlrs")
 }
@@ -190,7 +187,7 @@ model WebhookDelivery {
   tenantInfo  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   messageInfo Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
-  // Webhook loop: next due delivery.
+  // webhook loop: next due delivery.
   @@index([status, nextAttemptAt])
   @@map("webhook_deliveries")
 }

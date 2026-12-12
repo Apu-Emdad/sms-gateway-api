@@ -10,7 +10,7 @@ interface LogErrorInput {
   context: string;
 }
 
-// Used by HttpExceptionFilter for unexpected errors: logs the full error and returns a 500 Result.
+// used by HttpExceptionFilter for unexpected errors: logs the full error and returns a 500 Result.
 @Injectable()
 export class ErrorLoggerService {
   private readonly logger = new Logger(ErrorLoggerService.name);
@@ -26,7 +26,7 @@ export class ErrorLoggerService {
     return {
       status: 500,
       message: errorMessage,
-      // Raw error text can reveal internals (SQL, file paths), so it is only sent outside production.
+      // raw error text can reveal internals (SQL, file paths), so it is only sent outside production.
       error: isProduction ? undefined : errorText(errorStack),
       context,
     };

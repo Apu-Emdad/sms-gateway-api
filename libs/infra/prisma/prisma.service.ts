@@ -4,7 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import type { Env } from '@app/common/config/env.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 
-// Connects lazily on the first query, so the app can boot without a database.
+// connects lazily on the first query, so the app can boot without a database.
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(config: ConfigService<Env, true>) {

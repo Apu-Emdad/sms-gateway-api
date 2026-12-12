@@ -16,21 +16,9 @@ import { RateLimiterService } from './rate-limiter.service.js';
 import type { WorkerEnv } from './worker.env.js';
 import { errorText } from '@app/common/utils/error-text.js';
 
-// How long a waiting slot sleeps if no wake-up comes; only a safety net
+// how long a waiting slot sleeps if no wake-up comes; only a safety net
 const IDLE_SLOT_WAIT_MS = 60_000;
 
-/**
- * Slot loops
- *
- * WORKER_CONCURRENCY loops run side by side in this process. Each one claims a
- * message, waits for its submit time, submits it and saves the outcome, then
- * starts again. Most of a submit is waiting on the network, so one process can
- * keep many submits in flight.
- *
- * When the queue is empty, only slot 0 polls (every WORKER_POLL_MS, to catch
- * retries and expired leases). The others wait for a wake-up: the send API's Redis
- * message, or a slot that found work after waiting.
- */
 @Injectable()
 export class WorkerService
   implements OnApplicationBootstrap, OnApplicationShutdown
@@ -39,7 +27,7 @@ export class WorkerService
   private running = false;
   private slots: Promise<void>[] = [];
   private subscriber?: Redis;
-  // Aborting it wakes every waiting slot at once; a new one is made each time
+  // aborting it wakes every waiting slot at once; a new one is made each time
   private wakeUp = new AbortController();
 
   constructor(
@@ -61,7 +49,7 @@ export class WorkerService
     await this.subscribe();
   }
 
-  // Lets every slot finish the message it holds; nothing new is claimed
+  // lets every slot finish the message it holds; nothing new is claimed
   async onApplicationShutdown() {
     this.running = false;
     this.wakeAll();
@@ -70,7 +58,7 @@ export class WorkerService
     this.logger.log('Worker stopped');
   }
 
-  // One message from claim to saved outcome; false when nothing was due
+  // one message from claim to saved outcome; false when nothing was due
   async processNext(): Promise<boolean> {
     const message = await this.queue.claimNext();
     if (!message) return false;
@@ -83,11 +71,6 @@ export class WorkerService
     return true;
   }
 
-  /**
-   * Listens for the send API's "new messages" signal on its own Redis connection
-   * (a subscribed connection can't run other commands). If Redis is down, the
-   * worker still runs on slot 0's polling.
-   */
   private async subscribe() {
     try {
       this.subscriber = this.redis.duplicate();
@@ -112,18 +95,18 @@ export class WorkerService
       try {
         const worked = await this.processNext();
         if (worked) {
-          // The first find after waiting: the queue has work, so wake the rest
+          // the first find after waiting: the queue has work, so wake the rest
           if (waited) this.wakeAll();
           waited = false;
         } else {
           waited = true;
-          // Sleeps until the time is up or a wake-up comes; a wake-up aborts the sleep
+          // sleeps until the time is up or a wake-up comes; a wake-up aborts the sleep
           await sleep(isPoller ? pollMs : IDLE_SLOT_WAIT_MS, undefined, {
             signal: this.wakeUp.signal,
           }).catch(() => undefined);
         }
       } catch (error) {
-        // The lease runs out and the message is claimed again; keep the slot alive
+        // the lease runs out and the message is claimed again; keep the slot alive
         this.logger.error('Slot error', errorText(error, true));
         await sleep(pollMs);
       }

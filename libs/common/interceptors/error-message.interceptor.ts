@@ -15,12 +15,6 @@ declare module 'express' {
   }
 }
 
-/**
- * Global error message interceptor
- *
- * Copies the route's @ErrorMessage onto the request,
- * because HttpExceptionFilter can't see which handler ran.
- */
 @Injectable()
 export class ErrorMessageInterceptor implements NestInterceptor {
   constructor(private readonly reflector: Reflector) {}

@@ -13,7 +13,7 @@ import { DlrSignatureGuard, SIGNATURE_HEADER } from './dlr-signature.guard.js';
 import { DlrService } from './dlr.service.js';
 import { DlrDto } from './dlr.dto.js';
 
-// Called by the carrier, not by tenants: signed with DLR_SECRET instead of an API key
+// called by the carrier, not by tenants: signed with DLR_SECRET instead of an API key
 @ApiTags('Carrier')
 @Public()
 @UseGuards(DlrSignatureGuard)

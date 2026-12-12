@@ -1,15 +1,3 @@
-/**
- * Load test
- *
- * Sends 10,000 ShopFast messages in batches and one Acme OTP per second while
- * ShopFast's backlog drains, waits until every message of the run is final, then
- * prints timing, final states and a billing check per tenant.
- *
- * Messages go through the API over HTTP. Waiting and the report read Postgres
- * directly with read-only queries. Needs the API, worker and mock carrier running.
- * Run it with `yarn load-test`. Exits with 1 if the billing check fails or the run
- * times out.
- */
 import 'dotenv/config';
 import axios from 'axios';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -24,7 +12,7 @@ const OTP_INTERVAL_MS = 1000;
 const POLL_MS = 2000;
 const TIMEOUT_MS = Number(process.env.LOAD_TEST_TIMEOUT_MS ?? 15 * 60_000);
 
-// The seed's test tenants and keys
+// the seed's test tenants and keys
 const ACME = { name: 'Acme Bank', apiKey: 'acme-test-key-0001' };
 const SHOPFAST = { name: 'ShopFast', apiKey: 'shopfast-test-key-0001' };
 
@@ -44,7 +32,7 @@ const api = axios.create({ baseURL: API_URL, validateStatus: () => true });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Nearest-rank percentile of a list sorted ascending
+// nearest-rank percentile of a list sorted ascending
 const percentile = (sorted: number[], p: number) =>
   sorted.length === 0
     ? 0
@@ -69,7 +57,7 @@ async function main() {
   const acme = await findTenant(ACME.name);
   const shopfast = await findTenant(SHOPFAST.name);
 
-  // Every message created after this id belongs to the run
+  // every message created after this id belongs to the run
   const { _max } = await prisma.message.aggregate({ _max: { id: true } });
   const afterId = _max.id ?? 0n;
   const runWhere = { id: { gt: afterId } };
@@ -97,7 +85,7 @@ async function main() {
       otpCount++;
       await sleep(OTP_INTERVAL_MS);
     }
-    // The last OTPs must exist before "all final" is checked
+    // the last OTPs must exist before "all final" is checked
     await Promise.all(otpRequests);
   })();
 
@@ -281,6 +269,6 @@ main()
   })
   .finally(async () => {
     await prisma.$disconnect();
-    // Ends the OTP timer too if the run stopped on an error
+    // ends the OTP timer too if the run stopped on an error
     process.exit();
   });

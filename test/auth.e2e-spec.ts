@@ -9,7 +9,7 @@ import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 const sha256 = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 
-// Same keys as prisma/seed.ts; the database is faked, so no seed is needed.
+// same keys as prisma/seed.ts; the database is faked, so no seed is needed.
 const tenants = [
   {
     apiKey: 'acme-test-key-0001',
@@ -33,7 +33,7 @@ const tenants = [
   updatedAt: new Date(),
 }));
 
-// Only what the tested routes call: find a tenant by its key hash, count its messages.
+// only what the tested routes call: find a tenant by its key hash, count its messages.
 const fakePrisma = {
   message: { groupBy: () => Promise.resolve([]) },
   tenant: {

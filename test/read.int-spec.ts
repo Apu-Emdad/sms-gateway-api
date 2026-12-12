@@ -15,10 +15,6 @@ interface SseEvent {
   data: Record<string, unknown>;
 }
 
-/**
- * An open GET /v1/stream, read with fetch like the dashboard will.
- * next() returns the next event of the given type; close() ends the stream.
- */
 async function openStream(baseUrl: string, apiKey: string) {
   const abort = new AbortController();
   const res = await fetch(`${baseUrl}/v1/stream`, {
@@ -163,7 +159,7 @@ describe('Read APIs and live stream (integration)', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.message).toBe('Message not found');
-    // Same answer as for an id that does not exist at all
+    // same answer as for an id that does not exist at all
     expect((await get(SHOPFAST_KEY, '/v1/messages/no-such-id')).status).toBe(
       404,
     );

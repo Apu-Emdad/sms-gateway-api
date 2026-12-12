@@ -10,7 +10,7 @@ import { WebhookService } from './webhook.service.js';
 import { validateWorkerEnv } from './worker.env.js';
 import { WorkerService } from './worker.service.js';
 
-// Root module of the worker app: no HTTP, only the database, Redis and the carrier.
+// root module of the worker app: no HTTP, only the database, Redis and the carrier.
 @Module({
   imports: [
     ConfigModule.forRoot({

@@ -167,6 +167,10 @@ flowchart LR
    - 9.a The worker's webhook loop reads the waiting rows in `webhook_deliveries`.
    - 9.b It calls the callback URL. If that fails, it tries again later, up to 300 s apart. A slow callback never slows down sending.
 
+---
+
+## 4. Money and billing
+
 ### How the price is worked out
 
 - The price depends on the country (from the start of the phone number) and the number of segments.
@@ -181,11 +185,7 @@ flowchart LR
 
 A number with no price in the table is rejected.
 
----
-
-## 4. Money and billing
-
-The rules:
+### Billing rules
 
 - **Pay when accepted.** The money is taken when the SMS is accepted, not later.
 - **The balance never goes below zero.** If there is not enough money, the request is refused with `402`. This holds even when many requests arrive at the same moment.
@@ -257,74 +257,13 @@ Test keys (for local use only):
 
 Full details, with a "try it" button for every route, are in Swagger at `http://localhost:5000/docs`.
 
-### Example: send an SMS
-
-```bash
-curl -X POST http://localhost:5000/v1/messages \
-  -H "X-API-Key: acme-test-key-0001" \
-  -H "Idempotency-Key: otp-123" \
-  -H "Content-Type: application/json" \
-  -d '{"to": "+8801711000001", "from": "ACME", "text": "Your OTP is 123456"}'
-```
-
-The rules for each field:
-
-| Field        | Rule                                                      |
-| ------------ | --------------------------------------------------------- |
-| `to`         | Full international number: `+`, country code, then digits |
-| `from`       | Sender name: 1 to 11 letters or digits                    |
-| `text`       | 1 to 1,600 characters                                     |
-| `client_ref` | Optional. Your own reference, up to 64 characters         |
-
-The answer comes back at once with status `202` and the SMS in `ACCEPTED` state. Use its `uid` to look it up later.
-
-### Example: check your balance
-
-```bash
-curl -H "X-API-Key: acme-test-key-0001" http://localhost:5000/v1/balance
-```
-
-### Every answer has the same shape
-
-```json
-{
-  "status": 202,
-  "message": "Message accepted",
-  "data": { "...": "..." }
-}
-```
-
-When something is wrong, `message` says what to fix and `error` names the kind of problem. For a validation error, `data` lists every problem found.
-
-| Code  | Meaning                                                    |
-| ----- | ---------------------------------------------------------- |
-| `202` | Accepted. The SMS will be sent in the background.          |
-| `400` | Something in the request is wrong. `message` says what.    |
-| `401` | Missing or wrong API key (or DLR signature).               |
-| `402` | Not enough balance.                                        |
-| `404` | Not found, or it belongs to another tenant.                |
-| `422` | The same `Idempotency-Key` was used with a different body. |
-
 ---
 
 ## 8. Running the project
 
 ### The easy way (Docker only)
 
-You only need [Docker](https://docs.docker.com/get-docker/).
-
-```bash
-cp .env.example .env
-docker compose up --build
-```
-
-This starts everything: the database, Redis, the API, the worker and the mock carrier. It also creates the tables and the test data.
-
-| What         | Address                        |
-| ------------ | ------------------------------ |
-| API          | `http://localhost:5000`        |
-| API docs     | `http://localhost:5000/docs`   |
-| Health check | `http://localhost:5000/health` |
+See [Quick start](../README.md#quick-start) in the README.
 
 ### Run more workers
 
@@ -334,7 +273,7 @@ docker compose up --scale worker=2
 
 ### For development
 
-See [local-setup.md](local-setup.md). It explains how to run each program on your own machine with live reload.
+See [Development](../README.md#development) in the README.
 
 ### Settings
 
@@ -393,10 +332,9 @@ docs/             this document and others
 
 Other documents:
 
-- [README](../README.md): quick reference for setup, API and scripts
-- [local-setup.md](local-setup.md): running each part on your own machine
+- [README](../README.md): setup, scripts, tests and the load test
 - [schema.md](schema.md): every database table and why it looks the way it does
-- [DESIGN.md](DESIGN.md): answers to the design questions
+- [DESIGN.md](../DESIGN.md): answers to the design questions
 
 ---
 
@@ -410,4 +348,4 @@ These are known and not handled yet:
 - **An SMS with no DLR stays `SUBMITTED`.** If the carrier never sends a DLR, nothing moves the SMS to a final status.
 - **Old records are never cleaned up.** Saved idempotency keys and unused early DLRs stay in the database.
 - **Live updates can be missed.** If the connection drops, missed changes are not sent again. `GET /v1/messages` always shows the current state.
-- **Built for 50 SMS per second.** Much higher traffic needs changes. [DESIGN.md](DESIGN.md) explains what and why.
+- **Built for 50 SMS per second.** Much higher traffic needs changes. [DESIGN.md](../DESIGN.md) explains what and why.

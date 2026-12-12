@@ -2,12 +2,6 @@ import 'reflect-metadata';
 import { plainToInstance, type ClassConstructor } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
-/**
- * Env validation for ConfigModule
- *
- * Returns a validate function for the given env class. It throws on startup when a
- * variable is missing or invalid, listing every problem.
- */
 export function validateEnvWith<T extends object>(
   EnvClass: ClassConstructor<T>,
 ) {

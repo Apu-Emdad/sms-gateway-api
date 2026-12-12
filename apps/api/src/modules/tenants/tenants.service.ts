@@ -9,11 +9,6 @@ import type { SetCallbackUrlDto } from './tenants.dto.js';
 export class TenantsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * The calling tenant's balance, its callback URL (null when webhooks are off) and
-   * a count of its messages in each status. Every status is listed, with 0 when it
-   * has none. Money is in minor units (1 = 0.01).
-   */
   async getBalance(tenant: Tenant): Promise<Result> {
     const groups = await this.prisma.message.groupBy({
       by: ['status'],
@@ -40,10 +35,6 @@ export class TenantsService {
     };
   }
 
-  /**
-   * Where final statuses are POSTed. Only messages that reach a final status after
-   * the change use the new URL; webhooks already queued keep theirs.
-   */
   async setCallbackUrl(
     tenant: Tenant,
     dto: SetCallbackUrlDto,

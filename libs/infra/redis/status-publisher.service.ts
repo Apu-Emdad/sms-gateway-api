@@ -4,26 +4,19 @@ import { MESSAGE_STATUS_CHANNEL } from './channels.js';
 import { RedisService } from './redis.service.js';
 import { errorText } from '@app/common/utils/error-text.js';
 
-// One status change, as published on MESSAGE_STATUS_CHANNEL
+// one status change, as published on MESSAGE_STATUS_CHANNEL
 export interface StatusChange {
-  // Internal tenant id, so the stream sends it only to that tenant; never sent to clients
+  // internal tenant id, so the stream sends it only to that tenant; never sent to clients
   tenantId: string;
-  // The message uid, the id clients know
+  // the message uid, the id clients know
   uid: string;
-  // Destination and text, so the dashboard's live feed can show the message
+  // destination and text, so the dashboard's live feed can show the message
   to: string;
   text: string;
   status: MessageStatus;
   at: string;
 }
 
-/**
- * Publishes message status changes for the live stream
- *
- * Called after the transaction that made the change has committed. Does not wait
- * and never throws: a missed live update must not fail a send, a submit or a DLR.
- * The dashboard still shows the right status on its next read.
- */
 @Injectable()
 export class StatusPublisher {
   private readonly logger = new Logger(StatusPublisher.name);

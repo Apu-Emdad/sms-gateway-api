@@ -9,19 +9,13 @@ import { errorText } from '@app/common/utils/error-text.js';
 
 type DlrStatus = 'DELIVRD' | 'UNDELIV' | 'EXPIRED';
 
-/**
- * Delivery receipts (DLRs)
- *
- * Builds, signs and sends the DLR for an accepted message to the gateway's
- * POST /carrier/dlr. Sometimes sends the same DLR twice, as the task asks.
- */
 @Injectable()
 export class DlrService {
   private readonly logger = new Logger(DlrService.name);
 
   constructor(private readonly config: ConfigService<CarrierEnv, true>) {}
 
-  // Sends the DLR after a random delay (CARRIER_DLR_MIN_MS to CARRIER_DLR_MAX_MS)
+  // sends the DLR after a random delay (CARRIER_DLR_MIN_MS to CARRIER_DLR_MAX_MS)
   schedule(carrierId: string): void {
     const delay = randomBetween(
       this.config.get('CARRIER_DLR_MIN_MS', { infer: true }),
@@ -30,10 +24,6 @@ export class DlrService {
     setTimeout(() => void this.send(carrierId), delay);
   }
 
-  /**
-   * Sends the DLR now, and sometimes the same DLR again a moment later.
-   * A duplicate has the same body and signature, as a real carrier resend would.
-   */
   async send(carrierId: string): Promise<void> {
     // 1. building the body
     const body = JSON.stringify({
@@ -78,7 +68,7 @@ export class DlrService {
     return 'EXPIRED';
   }
 
-  // One POST to the gateway; a failure is only logged, the DLR is not retried
+  // one POST to the gateway; a failure is only logged, the DLR is not retried
   private async post(carrierId: string, body: string, signature: string) {
     const url = `${this.config.get('CARRIER_GATEWAY_URL', { infer: true })}/carrier/dlr`;
     try {

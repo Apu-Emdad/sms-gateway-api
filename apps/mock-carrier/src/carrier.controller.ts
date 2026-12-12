@@ -3,12 +3,6 @@ import type { Response } from 'express';
 import { CarrierService } from './carrier.service.js';
 import { SubmitDto } from './carrier.dto.js';
 
-/**
- * Mock carrier endpoints
- *
- * Replies follow the task's carrier contract, not the API's Result shape:
- * 200 { carrier_id }, 400 { error }, or an empty 429 / 503.
- */
 @Controller()
 export class CarrierController {
   constructor(private readonly carrierService: CarrierService) {}

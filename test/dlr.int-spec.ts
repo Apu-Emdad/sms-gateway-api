@@ -25,7 +25,7 @@ describe('DLR endpoint (integration)', () => {
   let prisma: PrismaService;
   let outcomes: OutcomeService;
 
-  // Sends the body exactly as given, so the signature matches the raw bytes
+  // sends the body exactly as given, so the signature matches the raw bytes
   const postDlr = (body: string, signature: string | null = sign(body)) => {
     const req = request(app.getHttpServer())
       .post('/carrier/dlr')
@@ -34,7 +34,7 @@ describe('DLR endpoint (integration)', () => {
     return req.send(body);
   };
 
-  // A seeded message, SUBMITTED by the worker's own code
+  // a seeded message, SUBMITTED by the worker's own code
   const submitted = async (carrierId: string) => {
     const message = await seedMessage(prisma, 'Acme Bank');
     await outcomes.markSubmitted(
@@ -95,7 +95,7 @@ describe('DLR endpoint (integration)', () => {
     expect(await prisma.pendingDlr.count()).toBe(1);
     expect((await messageById(message.id)).status).toBe('ACCEPTED');
 
-    // The submit response arrives: the worker saves the carrier_id
+    // the submit response arrives: the worker saves the carrier_id
     await outcomes.markSubmitted(
       { ...message, attempts: 1 } as ClaimedMessage,
       'c-early',
@@ -138,7 +138,7 @@ describe('DLR endpoint (integration)', () => {
 
     expect(res.status).toBe(401);
     expect((await messageById(message.id)).status).toBe('SUBMITTED');
-    // Unknown carrier_id too: nothing stored as pending
+    // unknown carrier_id too: nothing stored as pending
     expect((await postDlr(dlrBody('c-unknown'), signature)).status).toBe(401);
     expect(await prisma.pendingDlr.count()).toBe(0);
   });

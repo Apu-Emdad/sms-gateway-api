@@ -6,7 +6,7 @@ export const DLR_STATUSES = Object.keys(DLR_TO_MESSAGE_STATUS) as Array<
   keyof typeof DLR_TO_MESSAGE_STATUS
 >;
 
-// A delivery receipt as the carrier sends it
+// a delivery receipt as the carrier sends it
 export class DlrDto {
   @ApiProperty({ example: 'c-8f3a2b' })
   @IsString()

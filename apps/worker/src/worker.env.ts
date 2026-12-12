@@ -2,12 +2,6 @@ import { IsInt, IsPositive, IsUrl, Min } from 'class-validator';
 import { Env } from '@app/common/config/env.js';
 import { validateEnvWith } from '@app/common/utils/validate-env.js';
 
-/**
- * Settings of the worker
- *
- * Everything the API needs (database, Redis) plus the worker's own values.
- * Every worker value is required; .env.example has working numbers.
- */
 export class WorkerEnv extends Env {
   @IsUrl({ require_tld: false })
   CARRIER_URL: string;
@@ -36,7 +30,7 @@ export class WorkerEnv extends Env {
   @Min(0)
   WORKER_POLL_MS: number;
 
-  // Webhook loop: its own slots, so tenant endpoints never slow down sending
+  // webhook loop: its own slots, so tenant endpoints never slow down sending
   @IsInt()
   @IsPositive()
   WEBHOOK_CONCURRENCY: number;
@@ -54,5 +48,5 @@ export class WorkerEnv extends Env {
   WEBHOOK_POLL_MS: number;
 }
 
-// Used by ConfigModule: throws on startup when a variable is missing or invalid.
+// used by ConfigModule: throws on startup when a variable is missing or invalid.
 export const validateWorkerEnv = validateEnvWith(WorkerEnv);

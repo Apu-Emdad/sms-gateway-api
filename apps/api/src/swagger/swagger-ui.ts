@@ -1,12 +1,4 @@
-/**
- * Swagger UI tweaks
- *
- * Injected into the Swagger UI page through SwaggerModule.setup options.
- * Adds a fixed left sidebar listing every tag, with pinning saved in localStorage.
- * The tenant API key entered in "Authorize" is kept after a reload (persistAuthorization).
- */
-
-// Name of the security scheme; controllers use it in @ApiSecurity()
+// name of the security scheme; controllers use it in @ApiSecurity()
 export const SWAGGER_API_KEY = 'api-key';
 
 export const SWAGGER_CUSTOM_CSS = `

@@ -19,10 +19,6 @@ import {
   seedMessage,
 } from './int/test-app.js';
 
-/**
- * Stands in for a tenant's server. Each test sets how it answers;
- * every request body it gets is kept in `received`.
- */
 const tenantServer = {
   answer: 'ok' as 'ok' | 'error' | 'slow',
   received: [] as Record<string, unknown>[],
@@ -45,7 +41,7 @@ describe('Webhooks (integration)', () => {
       .set('X-API-Key', ACME_KEY)
       .send({ url });
 
-  // A message that reached FAILED through the worker's own code
+  // a message that reached FAILED through the worker's own code
   const failedMessage = async () => {
     const message = await seedMessage(prisma, 'Acme Bank');
     await outcomes.fail(
@@ -61,7 +57,7 @@ describe('Webhooks (integration)', () => {
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
 
-    // Not initialised, so no loops start; tests drive processNext()
+    // not initialised, so no loops start; tests drive processNext()
     workerRef = await Test.createTestingModule({
       imports: [WorkerModule],
     }).compile();
@@ -89,7 +85,7 @@ describe('Webhooks (integration)', () => {
   afterAll(async () => {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
-    // Closes the worker's Prisma and Redis clients
+    // closes the worker's Prisma and Redis clients
     await workerRef.close();
     await app.close();
   });
@@ -212,10 +208,10 @@ describe('Webhooks (integration)', () => {
         lastError: 'HTTP 500',
       });
       expect(delivery.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
-      // Not due yet
+      // not due yet
       expect(await webhooks.processNext()).toBe(false);
 
-      // Once due, the endpoint is back up
+      // once due, the endpoint is back up
       await prisma.webhookDelivery.update({
         where: { id: delivery.id },
         data: { nextAttemptAt: new Date() },
@@ -241,7 +237,7 @@ describe('Webhooks (integration)', () => {
         status: 'PENDING',
         lastError: `timeout after ${timeoutMs} ms`,
       });
-      // Let the slow answer finish before the next test
+      // let the slow answer finish before the next test
       await sleep(600);
     }, 15_000);
 

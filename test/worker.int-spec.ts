@@ -13,7 +13,7 @@ import { WorkerModule } from '../apps/worker/src/worker.module.js';
 import { WorkerService } from '../apps/worker/src/worker.service.js';
 import { billingOf, resetDatabase, seedMessage } from './int/test-app.js';
 
-// Stands in for the carrier: each test sets the next outcome
+// stands in for the carrier: each test sets the next outcome
 const carrier = {
   next: { kind: 'accepted', carrierId: 'c-1' } as CarrierOutput,
   submit: () => Promise.resolve(carrier.next),
@@ -26,7 +26,7 @@ describe('Worker (integration)', () => {
   let queue: QueueService;
 
   beforeAll(async () => {
-    // Not initialised, so the slot loops never start; tests drive processNext()
+    // not initialised, so the slot loops never start; tests drive processNext()
     moduleRef = await Test.createTestingModule({ imports: [WorkerModule] })
       .overrideProvider(CarrierClient)
       .useValue(carrier)
@@ -69,7 +69,7 @@ describe('Worker (integration)', () => {
       lastError: outcome.reason,
     });
     expect(message.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
-    // Not due yet, so nothing to claim right now
+    // not due yet, so nothing to claim right now
     expect(await worker.processNext()).toBe(false);
 
     const billing = await billingOf(prisma, 'Acme Bank');
@@ -189,7 +189,7 @@ describe('Worker (integration)', () => {
     const redis = moduleRef.get(RedisService);
     await redis.del('carrier:next-submit-at');
 
-    // Two limiters stand for two worker processes sharing one Redis
+    // two limiters stand for two worker processes sharing one Redis
     const workers = [
       new RateLimiterService(redis, config),
       new RateLimiterService(redis, config),
@@ -202,7 +202,7 @@ describe('Worker (integration)', () => {
     );
 
     times.sort((a, b) => a - b);
-    // Submit i and submit i + limit must be a second apart, or one window holds too many
+    // submit i and submit i + limit must be a second apart, or one window holds too many
     for (let i = 0; i + limit < times.length; i++) {
       expect(times[i + limit] - times[i]).toBeGreaterThanOrEqual(990);
     }

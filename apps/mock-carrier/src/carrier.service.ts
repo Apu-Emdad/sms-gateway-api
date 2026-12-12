@@ -7,19 +7,9 @@ import { DlrService } from './dlr.service.js';
 import type { SubmitDto } from './carrier.dto.js';
 import { randomBetween } from './random.js';
 
-/**
- * What the controller sends back for a submit.
- * `noReply` means the connection is closed without any response (a timeout).
- */
 export type SubmitReply =
   { status: number; body?: Record<string, string> } | { noReply: true };
 
-/**
- * Submit handling
- *
- * Accepts or rejects a submit the way the task describes, including the failures
- * it makes on purpose. State is kept in memory, so only one carrier runs.
- */
 @Injectable()
 export class CarrierService {
   private readonly logger = new Logger(CarrierService.name);
@@ -27,7 +17,7 @@ export class CarrierService {
   // message_id -> carrier_id, so a retried submit gets the same carrier_id and no second DLR
   private readonly accepted = new Map<string, string>();
 
-  // Times (ms) of the submits let through in the last second, for the 429 limit
+  // times (ms) of the submits let through in the last second, for the 429 limit
   private recentSubmits: number[] = [];
 
   constructor(
@@ -106,7 +96,7 @@ export class CarrierService {
     return { status: HttpStatus.OK, body: { carrier_id: carrierId } };
   }
 
-  // Sliding one-second window over the whole carrier, not per client
+  // sliding one-second window over the whole carrier, not per client
   private overRateLimit(): boolean {
     const now = Date.now();
     this.recentSubmits = this.recentSubmits.filter((time) => now - time < 1000);

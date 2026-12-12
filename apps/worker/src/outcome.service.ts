@@ -11,15 +11,9 @@ import type { CarrierOutput } from './carrier.client.js';
 import type { ClaimedMessage } from './queue.service.js';
 import type { WorkerEnv } from './worker.env.js';
 
-// Statuses a message may still leave through the worker; anything else is past it
+// statuses a message may still leave through the worker; anything else is past it
 const IN_QUEUE = ['ACCEPTED', 'QUEUED'] as const;
 
-/**
- * Saves the result of a submit
- *
- * Every change is one transaction and only applies while the message is still
- * ACCEPTED or QUEUED, so a status never moves back and nothing happens twice.
- */
 @Injectable()
 export class OutcomeService {
   private readonly logger = new Logger(OutcomeService.name);
@@ -55,13 +49,6 @@ export class OutcomeService {
     }
   }
 
-  /**
-   * SUBMITTED with the carrier_id, then any DLR that arrived before it.
-   *
-   * The advisory lock on the carrier_id is also taken by the DLR endpoint before it
-   * stores a pending DLR, so a DLR that arrives right now is either seen here or
-   * finds the carrier_id saved, never neither.
-   */
   async markSubmitted(message: ClaimedMessage, carrierId: string) {
     const changed = await this.prisma.$transaction(async (tx) => {
       const moved = await this.leaveQueue(
@@ -71,7 +58,7 @@ export class OutcomeService {
         { carrierId, submittedAt: new Date(), lastError: null },
         `carrier_id ${carrierId}`,
       );
-      // Already past the queue, e.g. a slot whose lease ran out submitted it too
+      // already past the queue, e.g. a slot whose lease ran out submitted it too
       if (!moved) return [];
 
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${carrierId}))`;
@@ -84,7 +71,7 @@ export class OutcomeService {
     this.publish(message, changed);
   }
 
-  // A DLR stored before the carrier_id was known: apply the first one, drop them all
+  // a DLR stored before the carrier_id was known: apply the first one, drop them all
   private async applyPendingDlr(
     tx: Prisma.TransactionClient,
     messageId: bigint,
@@ -135,10 +122,6 @@ export class OutcomeService {
     );
   }
 
-  /**
-   * FAILED and refunded: the carrier never accepted the message.
-   * The unique (message_id, type) index on the ledger makes a second refund impossible.
-   */
   async fail(message: ClaimedMessage, reason: string) {
     const changed = await this.prisma.$transaction(async (tx) => {
       const moved = await this.leaveQueue(
@@ -169,7 +152,7 @@ export class OutcomeService {
     this.logger.warn(`${message.uid} failed and refunded: ${reason}`);
   }
 
-  // Moves a message still in the queue to a new status, with its event; false if it already left
+  // moves a message still in the queue to a new status, with its event; false if it already left
   private async leaveQueue(
     tx: Prisma.TransactionClient,
     message: ClaimedMessage,
@@ -189,7 +172,7 @@ export class OutcomeService {
     return true;
   }
 
-  // Live stream, after the commit
+  // live stream, after the commit
   private publish(message: ClaimedMessage, statuses: readonly MessageStatus[]) {
     this.statusPublisher.publish(
       statuses.map((status) => ({

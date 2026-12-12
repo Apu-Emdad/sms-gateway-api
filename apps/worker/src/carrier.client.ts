@@ -5,12 +5,6 @@ import type { ClaimedMessage } from './queue.service.js';
 import type { WorkerEnv } from './worker.env.js';
 import { errorText } from '@app/common/utils/error-text.js';
 
-/**
- * What a submit means for the message:
- * - accepted: the carrier took it (200 with a carrier_id)
- * - retry: try again later (429, 503 or another 5xx, timeout, network error)
- * - rejected: never retry (400 or another 4xx)
- */
 export type CarrierOutput =
   | { kind: 'accepted'; carrierId: string }
   | { kind: 'retry'; reason: string }
@@ -21,11 +15,6 @@ export type CarrierOutput =
 export class CarrierClient {
   constructor(private readonly config: ConfigService<WorkerEnv, true>) {}
 
-  /**
-   * Submits with message_id = the message uid, also on a retry. After a timeout the
-   * carrier may already have the message; sending the same message_id again gets the
-   * same carrier_id back instead of a second SMS.
-   */
   async submit(message: ClaimedMessage): Promise<CarrierOutput> {
     const url = `${this.config.get('CARRIER_URL', { infer: true })}/submit`;
     const timeoutMs = this.config.get('WORKER_SUBMIT_TIMEOUT_MS', {
@@ -45,9 +34,9 @@ export class CarrierClient {
           encoding: message.encoding,
         },
         {
-          // Every status is an answer to sort below, not an error
+          // every status is an answer to sort below, not an error
           validateStatus: () => true,
-          // Aborts after the whole time, not only when the connection goes quiet
+          // aborts after the whole time, not only when the connection goes quiet
           signal: AbortSignal.timeout(timeoutMs),
         },
       );
@@ -60,7 +49,7 @@ export class CarrierClient {
       };
     }
 
-    // A reply that is not JSON comes back as a string
+    // a reply that is not JSON comes back as a string
     const body = (
       typeof res.data === 'object' && res.data !== null ? res.data : {}
     ) as { carrier_id?: unknown; error?: unknown };

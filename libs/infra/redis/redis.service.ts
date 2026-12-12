@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import type { Env } from '@app/common/config/env.js';
 
-// Connects lazily on the first command, so the app can boot without Redis.
+// connects lazily on the first command, so the app can boot without Redis.
 @Injectable()
 export class RedisService extends Redis implements OnModuleDestroy {
   constructor(config: ConfigService<Env, true>) {
@@ -16,7 +16,7 @@ export class RedisService extends Redis implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    // A lazy client that never connected has nothing to close gracefully.
+    // a lazy client that never connected has nothing to close gracefully.
     if (this.status === 'wait') {
       this.disconnect();
       return;

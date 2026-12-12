@@ -12,10 +12,6 @@ import { StreamService } from './stream.service.js';
 export class StreamController {
   constructor(private readonly streamService: StreamService) {}
 
-  /**
-   * Server-Sent Events. Needs X-API-Key like every route, so a browser reads it
-   * with fetch (EventSource cannot send headers).
-   */
   @Sse('stream')
   @ApiOperation({
     summary:

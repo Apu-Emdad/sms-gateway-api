@@ -38,7 +38,7 @@ export class IdempotencyService {
         'Idempotency-Key was already used with a different request',
       );
     }
-    // Not expected: the response is saved in the same transaction as the key
+    // not expected: the response is saved in the same transaction as the key
     if (saved.responseStatus === null || saved.responseBody === null) {
       throw new ConflictException(
         'A request with this Idempotency-Key is still in progress',
@@ -47,7 +47,7 @@ export class IdempotencyService {
     return { kind: 'replay', result: saved.responseBody as unknown as Result };
   }
 
-  // Saves the response, so a repeat of the request gets exactly the same answer
+  // saves the response, so a repeat of the request gets exactly the same answer
   async saveResponse(tx: Tx, keyId: bigint, result: Result): Promise<void> {
     await tx.idempotencyKey.update({
       where: { id: keyId },

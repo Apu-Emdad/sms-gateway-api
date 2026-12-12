@@ -1,7 +1,7 @@
 import type { Encoding } from './encoding.js';
 import { countSegments } from './segments.js';
 
-// One row of the price table: country prefix without "+", price in minor units
+// one row of the price table: country prefix without "+", price in minor units
 export interface PriceRule {
   prefix: string;
   pricePerSegment: number;
@@ -14,10 +14,6 @@ export interface Quote {
   price: number;
 }
 
-/**
- * The price per segment for an E.164 number, or null when no prefix matches.
- * When several prefixes match (e.g. "1" and "1242"), the longest one wins.
- */
 export function findPricePerSegment(
   to: string,
   prices: PriceRule[],
@@ -31,7 +27,7 @@ export function findPricePerSegment(
   return best ? best.pricePerSegment : null;
 }
 
-// Encoding, segments and price of a message; null when the destination has no price
+// encoding, segments and price of a message; null when the destination has no price
 export function quote(
   to: string,
   text: string,

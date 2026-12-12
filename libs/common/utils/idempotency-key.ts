@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
-// The header is optional, but when sent it must be 1 to 255 characters
+// the header is optional, but when sent it must be 1 to 255 characters
 export function checkIdempotencyKey(
   key: string | undefined,
 ): string | undefined {

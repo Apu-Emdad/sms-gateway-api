@@ -25,7 +25,7 @@ import { errorText } from '@app/common/utils/error-text.js';
 
 type Mode = 'single' | 'batch';
 
-// What the read APIs show of a message: the uid, never the internal id
+// what the read APIs show of a message: the uid, never the internal id
 const MESSAGE_FIELDS = {
   uid: true,
   toNumber: true,
@@ -60,13 +60,6 @@ interface AcceptedMessage {
   clientRef: string | null;
 }
 
-/**
- * Send API
- *
- * Prices each message, then in one transaction: takes the money from the balance,
- * saves the messages as ACCEPTED, and writes a ledger CHARGE and an event for each.
- * The worker sends them later. A batch is all or nothing.
- */
 @Injectable()
 export class MessagesService {
   private readonly logger = new Logger(MessagesService.name);
@@ -233,10 +226,6 @@ export class MessagesService {
     return response;
   }
 
-  /**
-   * The tenant's messages, newest first, with optional filters and paging.
-   * Always limited to the calling tenant.
-   */
   async list(tenant: Tenant, dto: ListMessagesDto): Promise<Result> {
     const filter: Prisma.MessageWhereInput = { tenantId: tenant.id };
 
@@ -278,10 +267,6 @@ export class MessagesService {
     };
   }
 
-  /**
-   * One message with its event history, oldest event first.
-   * Another tenant's message is "not found", so its existence is not revealed.
-   */
   async findOne(tenant: Tenant, uid: string): Promise<Result> {
     const message = await this.prisma.message.findFirst({
       where: { uid, tenantId: tenant.id },
@@ -310,10 +295,6 @@ export class MessagesService {
     };
   }
 
-  /**
-   * What a message would cost, without sending or saving anything.
-   * Same rules as sending; the dashboard calls it while the text is typed.
-   */
   async getQuote(dto: QuoteMessageDto): Promise<Result> {
     const [messageQuote] = await this.getQuotes('single', [dto]);
     return {
@@ -327,10 +308,6 @@ export class MessagesService {
     };
   }
 
-  /**
-   * Encoding, segments and price of every message. Rejects the whole request when any
-   * destination has no price, naming each one, like a validation error.
-   */
   private async getQuotes(
     mode: Mode,
     messages: QuoteMessageDto[],

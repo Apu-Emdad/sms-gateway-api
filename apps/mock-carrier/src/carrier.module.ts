@@ -6,7 +6,7 @@ import { CarrierService } from './carrier.service.js';
 import { DlrService } from './dlr.service.js';
 import { TenantWebhookController } from './tenant-webhook.controller.js';
 
-// Root module of the mock carrier app. It shares nothing with the API's AppModule.
+// root module of the mock carrier app. It shares nothing with the API's AppModule.
 @Module({
   imports: [
     ConfigModule.forRoot({

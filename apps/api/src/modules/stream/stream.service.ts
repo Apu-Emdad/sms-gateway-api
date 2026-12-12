@@ -22,16 +22,9 @@ import { MESSAGE_STATUS_CHANNEL } from '@app/infra/redis/channels.js';
 import { RedisService } from '@app/infra/redis/redis.service.js';
 import type { StatusChange } from '@app/infra/redis/status-publisher.service.js';
 
-// Keep-alive event, so proxies do not close a quiet stream
+// keep-alive event, so proxies do not close a quiet stream
 const PING_MS = 250_000;
 
-/**
- * Live status changes
- *
- * One Redis subscriber for the whole API process, opened on the first stream.
- * Every change goes into one Subject; each open stream takes only its tenant's.
- * So many open dashboards still use one Redis connection.
- */
 @Injectable()
 export class StreamService implements OnModuleDestroy {
   private readonly logger = new Logger(StreamService.name);
@@ -42,10 +35,6 @@ export class StreamService implements OnModuleDestroy {
 
   constructor(private readonly redis: RedisService) {}
 
-  /**
-   * The tenant's stream: "ready" once it is listening, then a "status" event per
-   * change, and a "ping" now and then. Ends when the client disconnects.
-   */
   stream(tenant: Tenant): Observable<MessageEvent> {
     const tenantId = tenant.id.toString();
 
@@ -81,7 +70,7 @@ export class StreamService implements OnModuleDestroy {
     this.subscriber?.disconnect();
   }
 
-  // Opens the shared subscriber once; a failed attempt is retried on the next stream
+  // opens the shared subscriber once; a failed attempt is retried on the next stream
   private subscribe(): Promise<void> {
     this.subscribing ??= this.openSubscriber().catch((error: unknown) => {
       this.subscribing = undefined;

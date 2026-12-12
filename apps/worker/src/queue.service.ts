@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import type { WorkerEnv } from './worker.env.js';
 
-// A message a slot has claimed, with what the carrier submit and the outcome need
+// a message a slot has claimed, with what the carrier submit and the outcome need
 export interface ClaimedMessage {
   id: bigint;
   uid: string;
@@ -16,16 +16,9 @@ export interface ClaimedMessage {
   attempts: number;
 }
 
-/**
- * The queue: the messages table itself
- *
- * A message is due when it is ACCEPTED or QUEUED, its next_attempt_at has passed,
- * and no live lease (locked_until) is on it. Claiming one sets a lease, so a crashed
- * worker's message is claimed again once the lease runs out.
- */
 @Injectable()
 export class QueueService {
-  // Last tenant served by this worker, for the round robin
+  // last tenant served by this worker, for the round robin
   private lastTenantId = 0n;
 
   constructor(
@@ -33,13 +26,6 @@ export class QueueService {
     private readonly config: ConfigService<WorkerEnv, true>,
   ) {}
 
-  /**
-   * Claims the next due message, taking tenants in turn.
-   *
-   * Tenants with due messages are tried in id order, starting after the last one
-   * served and wrapping around. So a 10,000-message campaign of one tenant gets
-   * every other claim at most, and another tenant's OTP goes out almost at once.
-   */
   async claimNext(): Promise<ClaimedMessage | null> {
     const tenants = await this.prisma.$queryRaw<{ id: bigint }[]>`
       SELECT t.id FROM tenants t
@@ -63,10 +49,6 @@ export class QueueService {
     return null;
   }
 
-  /**
-   * One statement, so it is atomic on its own: the oldest due message of the tenant,
-   * locked with SKIP LOCKED so slots and workers never wait for or take the same row.
-   */
   private async claimFromTenant(
     tenantId: bigint,
   ): Promise<ClaimedMessage | null> {

@@ -20,7 +20,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true,
   });
-  // A full batch (1,000 messages of up to 1,600 characters) is well over the 100 KB default
+  // a full batch (1,000 messages of up to 1,600 characters) is well over the 100 KB default
   app.useBodyParser('json', { limit: '2mb' });
   configureApp(app);
 
@@ -49,7 +49,7 @@ async function bootstrap() {
   printStartupInfo(port);
 }
 
-// First non-internal IPv4 address, so the API can be reached from other devices on the network.
+// first non-internal IPv4 address, so the API can be reached from other devices on the network.
 function getNetworkAddress(): string | undefined {
   for (const addresses of Object.values(networkInterfaces())) {
     for (const address of addresses ?? []) {

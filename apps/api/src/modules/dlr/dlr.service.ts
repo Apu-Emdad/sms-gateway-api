@@ -6,13 +6,6 @@ import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { StatusPublisher } from '@app/infra/redis/status-publisher.service.js';
 import type { DlrDto } from './dlr.dto.js';
 
-/**
- * Applies delivery receipts
- *
- * A DLR moves a SUBMITTED message to its final status: DELIVERED, UNDELIVERED or
- * EXPIRED. Final statuses never change again, so a duplicate or late DLR does
- * nothing. No refund: the carrier took the message, so it was charged rightly.
- */
 @Injectable()
 export class DlrService {
   constructor(
@@ -25,11 +18,6 @@ export class DlrService {
     const carrierTimestamp = new Date(dto.timestamp);
 
     const outcome = await this.prisma.$transaction(async (tx) => {
-      /**
-       * The worker takes the same lock while it saves the carrier_id and looks for
-       * pending DLRs. So this DLR either finds the carrier_id here, or is stored
-       * and then seen by the worker; never neither.
-       */
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${dto.carrier_id}))`;
 
       // 1. SUBMITTED -> final; only a SUBMITTED message moves, so status only goes forward
@@ -49,7 +37,7 @@ export class DlrService {
           where: { id: message.id, status: 'SUBMITTED' },
           data: { status, completedAt: carrierTimestamp },
         });
-        // Already final: a duplicate or a late DLR
+        // already final: a duplicate or a late DLR
         if (count === 0) return { kind: 'ignored' as const };
 
         await tx.messageEvent.create({
@@ -71,7 +59,7 @@ export class DlrService {
       return { kind: 'pending' as const };
     });
 
-    // Live stream, after the commit
+    // live stream, after the commit
     if (outcome.kind === 'applied') {
       this.statusPublisher.publish([
         {

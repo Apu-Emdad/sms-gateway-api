@@ -26,7 +26,7 @@ export class SendMessageDto {
   @IsE164()
   to: string;
 
-  // Sender ID shown on the phone: 1 to 11 letters or digits
+  // sender ID shown on the phone: 1 to 11 letters or digits
   @ApiProperty({ example: 'ACME' })
   @Matches(/^[A-Za-z0-9]{1,11}$/, {
     message: 'from must be 1 to 11 letters or digits',
@@ -39,7 +39,7 @@ export class SendMessageDto {
   @MaxLength(1600)
   text: string;
 
-  // The tenant's own reference, returned as is and usable as a list filter
+  // the tenant's own reference, returned as is and usable as a list filter
   @ApiPropertyOptional({ example: 'order-1001' })
   @IsOptional()
   @IsString()
@@ -58,7 +58,7 @@ export class SendBatchDto {
   messages: SendMessageDto[];
 }
 
-// Same rules as sending, for the fields the price depends on
+// same rules as sending, for the fields the price depends on
 export class QuoteMessageDto extends PickType(SendMessageDto, [
   'to',
   'text',
@@ -75,7 +75,7 @@ export class ListMessagesDto {
   @IsISO8601()
   from?: string;
 
-  // Created before this time
+  // created before this time
   @ApiPropertyOptional({ example: '2026-12-31T00:00:00.000Z' })
   @IsOptional()
   @IsISO8601()

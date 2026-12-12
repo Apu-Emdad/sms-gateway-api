@@ -12,13 +12,6 @@ import type { Env } from '@app/common/config/env.js';
 
 export const SIGNATURE_HEADER = 'X-Signature';
 
-/**
- * DLR signature check
- *
- * X-Signature must be the hex HMAC-SHA256 of the raw request body with DLR_SECRET.
- * It runs before the body is validated or anything is read from the database, so a
- * missing or wrong signature returns 401 and changes nothing.
- */
 @Injectable()
 export class DlrSignatureGuard implements CanActivate {
   constructor(private readonly config: ConfigService<Env, true>) {}
