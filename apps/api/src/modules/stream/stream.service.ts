@@ -23,7 +23,7 @@ import { RedisService } from '@app/infra/redis/redis.service.js';
 import type { StatusChange } from '@app/infra/redis/status-publisher.service.js';
 
 // keep-alive event, so proxies do not close a quiet stream
-const PING_MS = 250_000;
+const PING_MS = 25_000;
 
 @Injectable()
 export class StreamService implements OnModuleDestroy {
@@ -43,7 +43,6 @@ export class StreamService implements OnModuleDestroy {
         merge(
           this.changes.pipe(
             filter((change) => change.tenantId === tenantId),
-            // tenantId stays on the server
             map((change): MessageEvent => ({
               type: 'status',
               data: {
@@ -71,12 +70,14 @@ export class StreamService implements OnModuleDestroy {
   }
 
   // opens the shared subscriber once; a failed attempt is retried on the next stream
-  private subscribe(): Promise<void> {
-    this.subscribing ??= this.openSubscriber().catch((error: unknown) => {
+  private async subscribe(): Promise<void> {
+    this.subscribing ??= this.openSubscriber();
+    try {
+      await this.subscribing;
+    } catch (error) {
       this.subscribing = undefined;
       throw error;
-    });
-    return this.subscribing;
+    }
   }
 
   private async openSubscriber() {

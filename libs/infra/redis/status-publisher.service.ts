@@ -6,11 +6,8 @@ import { errorText } from '@app/common/utils/error-text.js';
 
 // one status change, as published on MESSAGE_STATUS_CHANNEL
 export interface StatusChange {
-  // internal tenant id, so the stream sends it only to that tenant; never sent to clients
   tenantId: string;
-  // the message uid, the id clients know
   uid: string;
-  // destination and text, so the dashboard's live feed can show the message
   to: string;
   text: string;
   status: MessageStatus;
