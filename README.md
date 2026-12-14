@@ -79,7 +79,6 @@ yarn migrate:dev
 | `yarn lint`           | Run oxlint                                                            |
 | `yarn typecheck`      | Type-check the whole project                                          |
 | `yarn test`           | Run unit tests                                                        |
-| `yarn test:e2e`       | Run end-to-end tests                                                  |
 | `yarn test:int`       | Run integration tests against the test database                       |
 | `yarn migrate:dev`    | Create and apply a migration after changing the schema                |
 | `yarn migrate:deploy` | Apply pending migrations                                              |
@@ -91,7 +90,6 @@ yarn migrate:dev
 | Kind        | Command         | Needs                                     |
 | ----------- | --------------- | ----------------------------------------- |
 | Unit        | `yarn test`     | nothing                                   |
-| End-to-end  | `yarn test:e2e` | nothing (the database is faked)           |
 | Integration | `yarn test:int` | the `sms_gateway_test` database, migrated |
 
 The integration tests run the whole app against a real Postgres database and empty its tables, so they use a separate database (`TEST_DATABASE_URL`) and refuse to run on one whose name does not end in `_test`. Create and migrate it once:
@@ -104,7 +102,7 @@ docker exec sms-gateway-nest-postgres createdb -U admin sms_gateway_test
 DATABASE_URL=postgresql://admin:admin@localhost:5433/sms_gateway_test yarn migrate:deploy
 ```
 
-Run the migrate command again after a new migration. CI runs all three kinds, with its own throwaway Postgres.
+Run the migrate command again after a new migration. CI runs both kinds, with its own throwaway Postgres.
 
 ## Load test
 

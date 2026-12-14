@@ -21,7 +21,6 @@
     "test:watch": "node scripts/check-node.mjs && vitest",
     "test:cov": "node scripts/check-node.mjs && vitest run --coverage",
     "test:debug": "node scripts/check-node.mjs && vitest --inspect-brk --no-file-parallelism",
-    "test:e2e": "node scripts/check-node.mjs && prisma generate && vitest run --config ./vitest.config.e2e.ts",
     "test:int": "node scripts/check-node.mjs && prisma generate && vitest run --config ./vitest.config.int.ts",
     "prisma:generate": "prisma generate",
     "migrate:dev": "prisma migrate dev",

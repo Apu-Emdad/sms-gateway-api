@@ -72,9 +72,6 @@ jobs:
       - name: Unit tests
         run: yarn test
 
-      - name: E2E tests
-        run: yarn test:e2e # Prisma is faked and Redis is never called, no database needed
-
       # --- Integration tests: the real app against the Postgres and Redis services
       - name: Migrate the test database
         run: yarn migrate:deploy

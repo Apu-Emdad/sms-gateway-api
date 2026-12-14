@@ -294,7 +294,6 @@ All settings are in the `.env` file. [.env.example](../.env.example) lists every
 | Kind        | Command          | What it checks                                                  |
 | ----------- | ---------------- | --------------------------------------------------------------- |
 | Unit        | `yarn test`      | Small pieces on their own, such as segment counting             |
-| End-to-end  | `yarn test:e2e`  | The API from the outside, with a fake database                  |
 | Integration | `yarn test:int`  | The whole system against a real database                        |
 | Load test   | `yarn load-test` | 10,000 ShopFast SMS plus OTPs, then a timing and billing report |
 

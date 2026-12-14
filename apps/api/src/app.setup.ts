@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { EmptyQueryPipe } from '@app/common/pipes/empty-query.pipe.js';
 import type { Env } from '@app/common/config/env.js';
 
-// shared by main.ts and the e2e tests, so tests run the app with the same setup.
+// shared by main.ts and the integration tests, so tests run the app with the same setup.
 export function configureApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
