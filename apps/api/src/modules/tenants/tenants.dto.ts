@@ -9,6 +9,10 @@ export class SetCallbackUrlDto {
     example: 'https://example.com/sms-webhook',
   })
   @ValidateIf((dto: SetCallbackUrlDto) => dto.url !== null)
-  @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
+  @IsUrl({
+    require_tld: false,
+    require_protocol: true,
+    protocols: ['http', 'https'],
+  })
   url: string | null;
 }
